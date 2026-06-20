@@ -2,8 +2,14 @@ import java.io.File;
 import java.io.PrintWriter;
 import java.io.FileWriter;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Scanner;
+import org.jline.reader.LineReader;
+import org.jline.reader.LineReaderBuilder;
+import org.jline.reader.Completer;
+import org.jline.reader.Candidate;
+import org.jline.reader.ParsedLine;
+import org.jline.reader.LineReader.Option;
+import java.util.List;
 
 public class Main {
 
@@ -110,13 +116,40 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        Scanner scanner = new Scanner(System.in);
+        Completer completer = (reader, line, candidates) -> {
+            String word = line.word();
+
+            if ("echo".startsWith(word)) {
+                candidates.add(new Candidate(
+                        "echo",
+                        "echo",
+                        null,
+                        null,
+                        null,
+                        null,
+                        true));
+            }
+
+            if ("exit".startsWith(word)) {
+                candidates.add(new Candidate(
+                        "exit",
+                        "exit",
+                        null,
+                        null,
+                        null,
+                        null,
+                        true));
+            }
+        };
+
+        LineReader reader = LineReaderBuilder.builder()
+                .completer(completer)
+                .option(Option.AUTO_MENU, false)
+                .build();
 
         while (true) {
 
-            System.out.print("$ ");
-
-            String input = scanner.nextLine();
+            String input = reader.readLine("$ ");
 
             List<String> parts = parseCommand(input);
 
@@ -392,6 +425,5 @@ public class Main {
             }
         }
 
-        scanner.close();
     }
 }
