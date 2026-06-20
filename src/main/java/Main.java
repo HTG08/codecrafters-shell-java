@@ -1,5 +1,6 @@
 import java.io.File;
 import java.io.PrintWriter;
+import java.io.FileWriter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -133,6 +134,7 @@ public class Main {
 
                 String stdoutFile = null;
                 String stderrFile = null;
+                boolean appendStdout = false;
 
                 List<String> echoArgs = new ArrayList<>();
 
@@ -143,13 +145,19 @@ public class Main {
                     if (token.equals(">") || token.equals("1>")) {
 
                         stdoutFile = parts.get(i + 1);
+                        appendStdout = false;
+                        i++;
+
+                    } else if (token.equals(">>") || token.equals("1>>")) {
+
+                        stdoutFile = parts.get(i + 1);
+                        appendStdout = true;
                         i++;
 
                     } else if (token.equals("2>")) {
 
                         stderrFile = parts.get(i + 1);
                         i++;
-
                     } else {
 
                         echoArgs.add(token);
@@ -165,9 +173,17 @@ public class Main {
                     if (!file.isAbsolute()) {
                         file = new File(currentDirectory, stdoutFile);
                     }
+                    if (appendStdout) {
 
-                    try (PrintWriter writer = new PrintWriter(file)) {
-                        writer.println(output);
+                        try (FileWriter writer = new FileWriter(file, true)) {
+                            writer.write(output + System.lineSeparator());
+                        }
+
+                    } else {
+
+                        try (PrintWriter writer = new PrintWriter(file)) {
+                            writer.println(output);
+                        }
                     }
 
                 } else {
@@ -268,24 +284,29 @@ public class Main {
 
                 String stdoutFile = null;
                 String stderrFile = null;
-
+                boolean appendStdout = false;
                 List<String> commandParts = new ArrayList<>();
 
                 for (int i = 0; i < parts.size(); i++) {
 
                     String token = parts.get(i);
 
-                    if (token.equals(">") ||
-                            token.equals("1>")) {
+                    if (token.equals(">") || token.equals("1>")) {
 
                         stdoutFile = parts.get(i + 1);
+                        appendStdout = false;
+                        i++;
+
+                    } else if (token.equals(">>") || token.equals("1>>")) {
+
+                        stdoutFile = parts.get(i + 1);
+                        appendStdout = true;
                         i++;
 
                     } else if (token.equals("2>")) {
 
                         stderrFile = parts.get(i + 1);
                         i++;
-
                     } else {
 
                         commandParts.add(token);
@@ -313,8 +334,11 @@ public class Main {
                                     stdoutFile);
                         }
 
-                        pb.redirectOutput(file);
-
+                        if (appendStdout) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
+                        } else {
+                            pb.redirectOutput(file);
+                        }
                     } else {
 
                         pb.redirectOutput(
