@@ -45,6 +45,10 @@ public class Main {
 
                 File dir = new File(path);
 
+                if (!dir.isAbsolute()) {
+                    dir = new File(currentDirectory, path);
+                }
+
                 if (dir.exists() && dir.isDirectory()) {
                     currentDirectory = dir.getCanonicalPath();
                 } else {
