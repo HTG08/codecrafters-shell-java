@@ -167,12 +167,17 @@ public class Main {
                 String executable = findExecutable(command);
 
                 if (executable != null) {
-                    ProcessBuilder pb = new ProcessBuilder(parts);
+
+                    List<String> commandArgs = new ArrayList<>(parts);
+                    commandArgs.set(0, executable);
+
+                    ProcessBuilder pb = new ProcessBuilder(commandArgs);
                     pb.directory(new File(currentDirectory));
                     pb.inheritIO();
 
                     Process process = pb.start();
                     process.waitFor();
+
                 } else {
                     System.out.println(command + ": command not found");
                 }
