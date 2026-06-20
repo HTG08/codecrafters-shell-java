@@ -134,7 +134,8 @@ public class Main {
 
                 String stdoutFile = null;
                 String stderrFile = null;
-                boolean appendStdout = false;
+                boolean stdoutAppend = false;
+                boolean stderrAppend = false;
 
                 List<String> echoArgs = new ArrayList<>();
 
@@ -145,15 +146,26 @@ public class Main {
                     if (token.equals(">") || token.equals("1>")) {
 
                         stdoutFile = parts.get(i + 1);
-                        appendStdout = false;
+                        stdoutAppend = false;
                         i++;
 
                     } else if (token.equals(">>") || token.equals("1>>")) {
 
                         stdoutFile = parts.get(i + 1);
-                        appendStdout = true;
+                        stdoutAppend = true;
                         i++;
 
+                    } else if (token.equals("2>")) {
+
+                        stderrFile = parts.get(i + 1);
+                        stderrAppend = false;
+                        i++;
+
+                    } else if (token.equals("2>>")) {
+
+                        stderrFile = parts.get(i + 1);
+                        stderrAppend = true;
+                        i++;
                     } else if (token.equals("2>")) {
 
                         stderrFile = parts.get(i + 1);
@@ -173,17 +185,8 @@ public class Main {
                     if (!file.isAbsolute()) {
                         file = new File(currentDirectory, stdoutFile);
                     }
-                    if (appendStdout) {
-
-                        try (FileWriter writer = new FileWriter(file, true)) {
-                            writer.write(output + System.lineSeparator());
-                        }
-
-                    } else {
-
-                        try (PrintWriter writer = new PrintWriter(file)) {
-                            writer.println(output);
-                        }
+                    try (FileWriter writer = new FileWriter(file, stdoutAppend)) {
+                        writer.write(output + System.lineSeparator());
                     }
 
                 } else {
@@ -199,7 +202,11 @@ public class Main {
                         file = new File(currentDirectory, stderrFile);
                     }
 
-                    new PrintWriter(file).close();
+                    if (stderrAppend) {
+                        new java.io.FileWriter(file, true).close();
+                    } else {
+                        new PrintWriter(file).close();
+                    }
                 }
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
@@ -281,10 +288,10 @@ public class Main {
             }
 
             else {
-
                 String stdoutFile = null;
                 String stderrFile = null;
-                boolean appendStdout = false;
+                boolean stdoutAppend = false;
+                boolean stderrAppend = false;
                 List<String> commandParts = new ArrayList<>();
 
                 for (int i = 0; i < parts.size(); i++) {
@@ -294,19 +301,27 @@ public class Main {
                     if (token.equals(">") || token.equals("1>")) {
 
                         stdoutFile = parts.get(i + 1);
-                        appendStdout = false;
+                        stdoutAppend = false;
                         i++;
 
                     } else if (token.equals(">>") || token.equals("1>>")) {
 
                         stdoutFile = parts.get(i + 1);
-                        appendStdout = true;
+                        stdoutAppend = true;
                         i++;
 
                     } else if (token.equals("2>")) {
 
                         stderrFile = parts.get(i + 1);
+                        stderrAppend = false;
                         i++;
+
+                    } else if (token.equals("2>>")) {
+
+                        stderrFile = parts.get(i + 1);
+                        stderrAppend = true;
+                        i++;
+
                     } else {
 
                         commandParts.add(token);
@@ -334,11 +349,10 @@ public class Main {
                                     stdoutFile);
                         }
 
-                        if (appendStdout) {
-                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(file));
-                        } else {
-                            pb.redirectOutput(file);
-                        }
+                        pb.redirectOutput(
+                                stdoutAppend
+                                        ? ProcessBuilder.Redirect.appendTo(file)
+                                        : ProcessBuilder.Redirect.to(file));
                     } else {
 
                         pb.redirectOutput(
@@ -355,8 +369,10 @@ public class Main {
                                     stderrFile);
                         }
 
-                        pb.redirectError(file);
-
+                        pb.redirectError(
+                                stderrAppend
+                                        ? ProcessBuilder.Redirect.appendTo(file)
+                                        : ProcessBuilder.Redirect.to(file));
                     } else {
 
                         pb.redirectError(
