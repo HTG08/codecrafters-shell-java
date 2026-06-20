@@ -131,52 +131,61 @@ public class Main {
 
             else if (command.equals("echo")) {
 
-                int stdoutRedirect = -1;
+                String stdoutFile = null;
+                String stderrFile = null;
+
+                List<String> echoArgs = new ArrayList<>();
 
                 for (int i = 1; i < parts.size(); i++) {
-                    if (parts.get(i).equals(">") ||
-                            parts.get(i).equals("1>")) {
 
-                        stdoutRedirect = i;
-                        break;
+                    String token = parts.get(i);
+
+                    if (token.equals(">") || token.equals("1>")) {
+
+                        stdoutFile = parts.get(i + 1);
+                        i++;
+
+                    } else if (token.equals("2>")) {
+
+                        stderrFile = parts.get(i + 1);
+                        i++;
+
+                    } else {
+
+                        echoArgs.add(token);
                     }
                 }
 
-                if (stdoutRedirect == -1) {
+                String output = String.join(" ", echoArgs);
 
-                    if (parts.size() > 1) {
-                        System.out.println(
-                                String.join(" ",
-                                        parts.subList(1, parts.size())));
-                    } else {
-                        System.out.println();
+                if (stdoutFile != null) {
+
+                    File file = new File(stdoutFile);
+
+                    if (!file.isAbsolute()) {
+                        file = new File(currentDirectory, stdoutFile);
+                    }
+
+                    try (PrintWriter writer = new PrintWriter(file)) {
+                        writer.println(output);
                     }
 
                 } else {
 
-                    String output = String.join(
-                            " ",
-                            parts.subList(1, stdoutRedirect));
-
-                    String fileName = parts.get(stdoutRedirect + 1);
-
-                    File file = new File(fileName);
-
-                    if (!file.isAbsolute()) {
-                        file = new File(
-                                currentDirectory,
-                                fileName);
-                    }
-
-                    try (PrintWriter writer = new PrintWriter(file)) {
-
-                        writer.println(output);
-                    }
+                    System.out.println(output);
                 }
 
-            }
+                if (stderrFile != null) {
 
-            else if (command.equals("pwd")) {
+                    File file = new File(stderrFile);
+
+                    if (!file.isAbsolute()) {
+                        file = new File(currentDirectory, stderrFile);
+                    }
+
+                    new PrintWriter(file).close();
+                }
+            } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             }
 
