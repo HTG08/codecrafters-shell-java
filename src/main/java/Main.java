@@ -228,11 +228,8 @@ public class Main {
             if (trimmedInput.isEmpty())
                 continue;
 
-            // Track into our internal structural layout array
             commandHistory.add(input);
-            // Add directly into JLine's native widget history engine so UP/DOWN arrows
-            // handle it automatically
-            reader.getHistory().add(input);
+            reader.getHistory().add(input); // populates JLine history for bidirectional arrow-key parsing
 
             executeSingleCommandLine(input);
         }
