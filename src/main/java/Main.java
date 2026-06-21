@@ -127,7 +127,7 @@ public class Main {
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
                     String cmdName = words.get(0);
-                    String currentWord = word; // line.word()
+                    String currentWord = word;
 
                     int currentWordIndex = line.wordIndex();
                     String previousWord = "";
@@ -167,8 +167,72 @@ public class Main {
                 } catch (Exception e) {
                     // Fall back if execution fails
                 }
+            }
 
-               // --- Determine Autocomplete Action ---
+            // Fall back to builtins/files if no custom script matches were populated
+            if (matches.isEmpty()) {
+                if (line.words().size() <= 1 && !word.isEmpty()) {
+                    // STRATEGY A: COMMAND COMPLETION
+                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
+                    for (String builtin : builtins) {
+                        if (builtin.startsWith(word)) {
+                            matches.add(builtin);
+                        }
+                    }
+
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        String[] paths = pathEnv.split(File.pathSeparator);
+                        for (String dirPath : paths) {
+                            File dir = new File(dirPath);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File file : files) {
+                                        if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
+                                            matches.add(file.getName());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
+                    // STRATEGY B: FILENAME & DIRECTORY COMPLETION
+                    String targetDirPath = currentDirectory;
+                    String prefix = word;
+
+                    if (word.contains("/")) {
+                        int lastSlashIdx = word.lastIndexOf('/');
+                        String nestedDir = word.substring(0, lastSlashIdx + 1);
+                        prefix = word.substring(lastSlashIdx + 1);
+
+                        File relativeTarget = new File(currentDirectory, nestedDir);
+                        targetDirPath = relativeTarget.getAbsolutePath();
+                    }
+
+                    File dir = new File(targetDirPath);
+                    if (dir.exists() && dir.isDirectory()) {
+                        File[] files = dir.listFiles();
+                        if (files != null) {
+                            for (File file : files) {
+                                if (file.getName().startsWith(prefix)) {
+                                    String contextPrefix = word.contains("/")
+                                            ? word.substring(0, word.lastIndexOf('/') + 1)
+                                            : "";
+                                    if (file.isDirectory()) {
+                                        matches.add(contextPrefix + file.getName() + "/");
+                                    } else {
+                                        matches.add(contextPrefix + file.getName());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
