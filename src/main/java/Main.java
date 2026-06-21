@@ -15,11 +15,10 @@ public class Main {
 
     private static String currentDirectory = System.getProperty("user.dir");
 
+    // --- STATIC MAP REGISTRY FOR CUSTOM COMPLETIONS ---
+    private static java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
+
     // --- 1. THE JLINE BYPASS PARSER ---
-    // This stops JLine from eating your quotes and backslashes before they reach
-    // your state machine
-    // This tells JLine's default parser to leave your backslashes and quotes
-    // completely alone
     private static org.jline.reader.impl.DefaultParser createParser() {
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
         parser.setEscapeChars(new char[0]);
@@ -107,14 +106,13 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER (Universal Positional Argument Completion) ---
+        // --- 3. AUTOCOMPLETE COMPLETER ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
         Completer completer = (reader1, line, candidates) -> {
             String word = line.word();
 
-            // Track double tabs for choices listing
             if (word.equals(lastWord[0])) {
                 tabCount[0]++;
             } else {
@@ -124,10 +122,8 @@ public class Main {
 
             java.util.Set<String> matches = new java.util.TreeSet<>();
 
-            // Decide strategy: Command Completion vs Filename Completion
             if (line.words().size() <= 1 && !word.isEmpty()) {
-                // --- STRATEGY A: COMMAND COMPLETION ---
-                // 1. Check Builtins
+                // STRATEGY A: COMMAND COMPLETION
                 List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
                 for (String builtin : builtins) {
                     if (builtin.startsWith(word)) {
@@ -153,7 +149,7 @@ public class Main {
                     }
                 }
             } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                // --- STRATEGY B: FILENAME & DIRECTORY COMPLETION (Any Position) ---
+                // STRATEGY B: FILENAME & DIRECTORY COMPLETION
                 String targetDirPath = currentDirectory;
                 String prefix = word;
 
@@ -185,7 +181,6 @@ public class Main {
                 }
             }
 
-            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
@@ -194,7 +189,6 @@ public class Main {
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                // Scenario 3: Multiple options share a common prefix
                 String lcp = null;
                 for (String match : matches) {
                     String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
@@ -217,8 +211,6 @@ public class Main {
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
                     } else {
-                        // Display matching options alphabetically (basenames only if 'word' had path
-                        // components)
                         java.util.Set<String> displayNames = new java.util.TreeSet<>();
                         for (String m : matches) {
                             if (word.contains("/")) {
@@ -243,9 +235,10 @@ public class Main {
                 }
             }
         };
+
         LineReader reader = LineReaderBuilder.builder()
                 .completer(completer)
-                .parser(createParser()) // <-- Change this line here!
+                .parser(createParser())
                 .option(Option.AUTO_MENU, false)
                 .build();
 
@@ -267,9 +260,7 @@ public class Main {
 
             if (command.equals("exit")) {
                 break;
-            }
-
-            else if (command.equals("echo")) {
+            } else if (command.equals("echo")) {
                 String stdoutFile = null;
                 String stderrFile = null;
                 boolean stdoutAppend = false;
@@ -327,9 +318,7 @@ public class Main {
                 }
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
-            }
-
-            else if (command.equals("cd")) {
+            } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
                 }
@@ -348,12 +337,13 @@ public class Main {
                     } else {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
-                
-                else if (command.equals("complete")) {
+                }
+            } else if (command.equals("complete")) {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
                     String targetCommand = parts.get(2);
                     if (completionRegistry.containsKey(targetCommand)) {
-                        System.out.println("complete -C '" + completionRegistry.get(targetCommand) + "' " + targetCommand);
+                        System.out.println(
+                                "complete -C '" + completionRegistry.get(targetCommand) + "' " + targetCommand);
                     } else {
                         System.out.println("complete: " + targetCommand + ": no completion specification");
                     }
@@ -364,15 +354,14 @@ public class Main {
                 } else {
                     continue;
                 }
-            } 
-            else if (command.equals("type")) {
+            } else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
                 }
 
                 String target = parts.get(1);
                 if (target.equals("echo") || target.equals("exit") || target.equals("type") || target.equals("pwd")
-                        || target.equals("cd") || target.equals("complete")) { // <-- Added "complete" here
+                        || target.equals("cd") || target.equals("complete")) {
                     System.out.println(target + " is a shell builtin");
                 } else {
                     String executable = findExecutable(target);
@@ -382,9 +371,7 @@ public class Main {
                         System.out.println(target + ": not found");
                     }
                 }
-            }
-
-            else {
+            } else {
                 String stdoutFile = null;
                 String stderrFile = null;
                 boolean stdoutAppend = false;
@@ -443,7 +430,6 @@ public class Main {
 
                     Process process = pb.start();
                     process.waitFor();
-                    // ... (previous process execution code)
                 } else {
                     System.out.println(commandParts.get(0) + ": command not found");
                 }
