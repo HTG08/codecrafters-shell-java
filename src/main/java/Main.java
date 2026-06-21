@@ -348,7 +348,7 @@ public class Main {
                     } else {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
-                }
+                
                 else if (command.equals("complete")) {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
                     String targetCommand = parts.get(2);
