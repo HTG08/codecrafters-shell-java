@@ -173,7 +173,7 @@ public class Main {
             if (matches.isEmpty()) {
                 if (line.words().size() <= 1 && !word.isEmpty()) {
                     // STRATEGY A: COMMAND COMPLETION
-                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
+                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
                     for (String builtin : builtins) {
                         if (builtin.startsWith(word)) {
                             matches.add(builtin);
@@ -411,6 +411,10 @@ public class Main {
                 }
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
+            } else if (command.equals("jobs")) {
+                // --- STRATEGY D: REGISTER JOBS BUILTIN (EMPTY CHASSIS) ---
+                // For now, producing no output when there are no jobs is exactly what is
+                // needed.
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
@@ -445,7 +449,6 @@ public class Main {
                     String targetCommand = parts.get(3);
                     completionRegistry.put(targetCommand, scriptPath);
                 } else if (parts.size() >= 3 && parts.get(1).equals("-r")) {
-                    // --- STRATEGY C: REMOVE COMPLETION RULES ---
                     String targetCommand = parts.get(2);
                     completionRegistry.remove(targetCommand);
                 } else {
@@ -458,7 +461,7 @@ public class Main {
 
                 String target = parts.get(1);
                 if (target.equals("echo") || target.equals("exit") || target.equals("type") || target.equals("pwd")
-                        || target.equals("cd") || target.equals("complete")) {
+                        || target.equals("cd") || target.equals("complete") || target.equals("jobs")) {
                     System.out.println(target + " is a shell builtin");
                 } else {
                     String executable = findExecutable(target);
