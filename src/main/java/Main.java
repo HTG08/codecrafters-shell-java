@@ -111,6 +111,7 @@ public class Main {
         // --- 3. AUTOCOMPLETE COMPLETER (Let JLine handle the trailing space
         // automatically) ---
         // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
+        // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
         Completer completer = (reader1, line, candidates) -> {
             // If the user has already moved past the command word, don't autocomplete
             // commands
