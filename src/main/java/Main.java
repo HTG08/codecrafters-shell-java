@@ -107,20 +107,17 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER (With Longest Common Prefix Logic) ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Commands + Filenames) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
         Completer completer = (reader1, line, candidates) -> {
-            if (line.words().size() > 1) {
-                return;
-            }
-
             String word = line.word();
             if (word.isEmpty()) {
                 return;
             }
 
+            // Track double tabs for choices listing
             if (word.equals(lastWord[0])) {
                 tabCount[0]++;
             } else {
@@ -130,27 +127,45 @@ public class Main {
 
             java.util.Set<String> matches = new java.util.TreeSet<>();
 
-            // 1. Check Builtins
-            List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
-            for (String builtin : builtins) {
-                if (builtin.startsWith(word)) {
-                    matches.add(builtin);
+            // Decide strategy: Command Completion vs Filename Completion
+            if (line.words().size() <= 1) {
+                // --- STRATEGY A: COMMAND COMPLETION ---
+                // 1. Check Builtins
+                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
+                for (String builtin : builtins) {
+                    if (builtin.startsWith(word)) {
+                        matches.add(builtin);
+                    }
                 }
-            }
 
-            // 2. Check Executables in PATH
-            String pathEnv = System.getenv("PATH");
-            if (pathEnv != null) {
-                String[] paths = pathEnv.split(File.pathSeparator);
-                for (String dirPath : paths) {
-                    File dir = new File(dirPath);
-                    if (dir.exists() && dir.isDirectory()) {
-                        File[] files = dir.listFiles();
-                        if (files != null) {
-                            for (File file : files) {
-                                if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
-                                    matches.add(file.getName());
+                // 2. Check Executables in PATH
+                String pathEnv = System.getenv("PATH");
+                if (pathEnv != null) {
+                    String[] paths = pathEnv.split(File.pathSeparator);
+                    for (String dirPath : paths) {
+                        File dir = new File(dirPath);
+                        if (dir.exists() && dir.isDirectory()) {
+                            File[] files = dir.listFiles();
+                            if (files != null) {
+                                for (File file : files) {
+                                    if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
+                                        matches.add(file.getName());
+                                    }
                                 }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // --- STRATEGY B: FILENAME COMPLETION ---
+                // Scan the current working directory for matching files
+                File dir = new File(currentDirectory);
+                if (dir.exists() && dir.isDirectory()) {
+                    File[] files = dir.listFiles();
+                    if (files != null) {
+                        for (File file : files) {
+                            if (file.getName().startsWith(word)) {
+                                matches.add(file.getName());
                             }
                         }
                     }
@@ -159,15 +174,15 @@ public class Main {
 
             // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
-                // Scenario A: No matches at all -> Ring bell
+                // Scenario 1: No matches at all -> Ring bell
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
-                // Scenario B: Exactly one match -> Complete it with a trailing space
+                // Scenario 2: Exactly one match -> Complete it with a trailing space
                 String singleMatch = matches.iterator().next();
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, true));
             } else {
-                // Scenario C: Multiple options share this prefix!
+                // Scenario 3: Multiple options share this prefix!
                 // Calculate the Longest Common Prefix (LCP)
                 String lcp = null;
                 for (String match : matches) {
@@ -183,18 +198,15 @@ public class Main {
                 }
 
                 if (lcp != null && lcp.length() > word.length()) {
-                    // We can expand the string to the common prefix!
-                    // Pass it to JLine WITHOUT a trailing space (complete = false)
+                    // Expand string up to the common prefix (no trailing space yet)
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    tabCount[0] = 0; // Reset tracking since line state changed
+                    tabCount[0] = 0;
                 } else {
-                    // We are already at the LCP and cannot expand further
+                    // Already at LCP -> Bell on 1st tab, Print options on 2nd tab
                     if (tabCount[0] == 1) {
-                        // First Tab: Just ring the bell
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
                     } else {
-                        // Second Tab: Show all matching possibilities
                         System.out.println();
                         System.out.println(String.join("  ", matches));
 
@@ -205,7 +217,6 @@ public class Main {
                 }
             }
         };
-
         // --- 4. THE CORRECT READER INITIALIZATION ---
         LineReader reader = LineReaderBuilder.builder()
                 .completer(completer)
