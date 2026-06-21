@@ -269,39 +269,20 @@ public class Main {
         if (parts.isEmpty())
             return;
 
-        // Perform embedded $VAR Parameter Expansion on all tokens
+        // Perform complex $VAR and ${VAR} Parameter Expansion across all tokens
+        java.util.regex.Pattern varPattern = java.util.regex.Pattern
+                .compile("\\$\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}|\\$([a-zA-Z_][a-zA-Z0-9_]*)");
         for (int i = 0; i < parts.size(); i++) {
             String part = parts.get(i);
-            while (part.contains("$")) {
-                int dollarIdx = part.indexOf("$");
-                if (dollarIdx == part.length() - 1) {
-                    break;
-                }
-
-                int endIdx = dollarIdx + 1;
-                while (endIdx < part.length()) {
-                    char c = part.charAt(endIdx);
-                    if (endIdx == dollarIdx + 1) {
-                        if (!Character.isLetter(c) && c != '_') {
-                            break;
-                        }
-                    } else {
-                        if (!Character.isLetterOrDigit(c) && c != '_') {
-                            break;
-                        }
-                    }
-                    endIdx++;
-                }
-
-                if (endIdx > dollarIdx + 1) {
-                    String varName = part.substring(dollarIdx + 1, endIdx);
-                    String expandedValue = shellVariables.getOrDefault(varName, "");
-                    part = part.substring(0, dollarIdx) + expandedValue + part.substring(endIdx);
-                } else {
-                    break;
-                }
+            java.util.regex.Matcher matcher = varPattern.matcher(part);
+            StringBuilder sb = new StringBuilder();
+            while (matcher.find()) {
+                String varName = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+                String expandedValue = shellVariables.getOrDefault(varName, "");
+                matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(expandedValue));
             }
-            parts.set(i, part);
+            matcher.appendTail(sb);
+            parts.set(i, sb.toString());
         }
 
         boolean isBackgroundJob = false;
