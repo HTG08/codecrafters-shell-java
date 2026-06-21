@@ -352,7 +352,6 @@ public class Main {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
                     String targetCommand = parts.get(2);
                     if (completionRegistry.containsKey(targetCommand)) {
-                        // Reconstruct output in the exact normalized format with single quotes around the path
                         System.out.println("complete -C '" + completionRegistry.get(targetCommand) + "' " + targetCommand);
                     } else {
                         System.out.println("complete: " + targetCommand + ": no completion specification");
@@ -360,13 +359,12 @@ public class Main {
                 } else if (parts.size() >= 4 && parts.get(1).equals("-C")) {
                     String scriptPath = parts.get(2);
                     String targetCommand = parts.get(3);
-                    // Register the custom completion script
                     completionRegistry.put(targetCommand, scriptPath);
                 } else {
                     continue;
                 }
             }
-            } else if (command.equals("type")) {
+         } else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
                 }
