@@ -444,6 +444,10 @@ public class Main {
                     String scriptPath = parts.get(2);
                     String targetCommand = parts.get(3);
                     completionRegistry.put(targetCommand, scriptPath);
+                } else if (parts.size() >= 3 && parts.get(1).equals("-r")) {
+                    // --- STRATEGY C: REMOVE COMPLETION RULES ---
+                    String targetCommand = parts.get(2);
+                    completionRegistry.remove(targetCommand);
                 } else {
                     continue;
                 }
