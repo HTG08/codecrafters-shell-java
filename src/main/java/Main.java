@@ -229,7 +229,7 @@ public class Main {
                 continue;
 
             commandHistory.add(input);
-            reader.getHistory().add(input); // populates JLine history for bidirectional arrow-key parsing
+            reader.getHistory().add(input);
 
             executeSingleCommandLine(input);
         }
