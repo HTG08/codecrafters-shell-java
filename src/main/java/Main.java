@@ -269,6 +269,18 @@ public class Main {
         if (parts.isEmpty())
             return;
 
+        // Perform $VAR Parameter Expansion on all tokens
+        for (int i = 0; i < parts.size(); i++) {
+            String part = parts.get(i);
+            if (part.startsWith("$") && part.length() > 1) {
+                String varName = part.substring(1);
+                if (varName.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
+                    String expandedValue = shellVariables.getOrDefault(varName, "");
+                    parts.set(i, expandedValue);
+                }
+            }
+        }
+
         boolean isBackgroundJob = false;
         if (parts.get(parts.size() - 1).equals("&")) {
             isBackgroundJob = true;
@@ -373,7 +385,6 @@ public class Main {
                         String name = assignment.substring(0, eqIdx);
                         String value = assignment.substring(eqIdx + 1);
 
-                        // Validate variable name as a legal shell identifier
                         if (name.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
                             shellVariables.put(name, value);
                         } else {
@@ -430,7 +441,7 @@ public class Main {
                             File file = finalPath.toFile();
 
                             if (file.exists() && file.isFile()) {
-                                List<String> lines = Files.readAllLines(finalPath);
+                                java.util.List<String> lines = Files.readAllLines(finalPath);
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
                                         commandHistory.add(line);
@@ -449,7 +460,7 @@ public class Main {
                         String filePath = commandArgs.get(2);
                         try {
                             Path workingDir = Paths.get(System.getProperty("user.dir"));
-                            Path finalPath = finalPath = workingDir.resolve(filePath).normalize();
+                            Path finalPath = workingDir.resolve(filePath).normalize();
 
                             File parentFile = finalPath.toFile().getParentFile();
                             if (parentFile != null) {
