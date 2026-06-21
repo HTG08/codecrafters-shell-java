@@ -373,15 +373,14 @@ public class Main {
                     if (commandArgs.size() > 2) {
                         String filePath = commandArgs.get(2);
                         try {
-                            File file = new File(filePath);
+                            Path workingDir = Paths.get(System.getProperty("user.dir"));
+                            Path finalPath = workingDir.resolve(filePath).normalize();
+                            File file = finalPath.toFile();
+
                             if (file.exists() && file.isFile()) {
-                                List<String> lines = Files.readAllLines(Paths.get(filePath));
+                                List<String> lines = Files.readAllLines(finalPath);
 
-                                String currentRunningCmd = null;
-                                if (!commandHistory.isEmpty()) {
-                                    currentRunningCmd = commandHistory.remove(commandHistory.size() - 1);
-                                }
-
+                                // Standard clean append order matching the screenshot concept:
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
                                         commandHistory.add(line);
@@ -389,10 +388,6 @@ public class Main {
                                             reader.getHistory().add(line);
                                         }
                                     }
-                                }
-
-                                if (currentRunningCmd != null) {
-                                    commandHistory.add(currentRunningCmd);
                                 }
                             }
                         } catch (Exception e) {
