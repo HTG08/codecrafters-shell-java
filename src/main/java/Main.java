@@ -372,7 +372,13 @@ public class Main {
                         int eqIdx = assignment.indexOf("=");
                         String name = assignment.substring(0, eqIdx);
                         String value = assignment.substring(eqIdx + 1);
-                        shellVariables.put(name, value);
+
+                        // Validate variable name as a legal shell identifier
+                        if (name.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
+                            shellVariables.put(name, value);
+                        } else {
+                            System.err.println("declare: `" + assignment + "': not a valid identifier");
+                        }
                     }
                 }
             } else if (command.equals("echo")) {
@@ -443,7 +449,7 @@ public class Main {
                         String filePath = commandArgs.get(2);
                         try {
                             Path workingDir = Paths.get(System.getProperty("user.dir"));
-                            Path finalPath = workingDir.resolve(filePath).normalize();
+                            Path finalPath = finalPath = workingDir.resolve(filePath).normalize();
 
                             File parentFile = finalPath.toFile().getParentFile();
                             if (parentFile != null) {
