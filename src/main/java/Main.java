@@ -20,6 +20,9 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
+    // Static state tracking to handle double-tab completion options perfectly
+    private static String lastWordChecked = "";
+
     private static class BackgroundJob {
         int id;
         Process process;
@@ -32,7 +35,6 @@ public class Main {
         }
     }
 
-    // Helper to find the longest common prefix among strings
     private static String findLongestCommonPrefix(java.util.Set<String> matches) {
         if (matches == null || matches.isEmpty())
             return "";
@@ -56,9 +58,6 @@ public class Main {
             executeSingleCommandLine(args[1]);
             System.exit(0);
         }
-
-        // Keep track of state for double-tab completion menu display
-        final String[] lastWordChecked = { "" };
 
         Completer completer = (reader1, line, candidates) -> {
             String word = line.word();
@@ -136,45 +135,32 @@ public class Main {
             if (matches.isEmpty()) {
                 System.err.print("\u0007");
                 System.err.flush();
-                lastWordChecked[0] = "";
+                lastWordChecked = "";
             } else if (matches.size() > 1) {
-
-    String lcp = findLongestCommonPrefix(matches);
-
-    if (lcp.length() > word.length()) {
-
-        candidates.add(
-            new Candidate(
-                lcp,
-                lcp,
-                null,
-                null,
-                null,
-                null,
-                false));
-
-        lastWordChecked[0] = "";
-
-    } else {
-
-        if (lastWordChecked[0].equals(word)) {
-
-            System.out.println();
-            System.out.println(String.join("  ", matches));
-
-            reader1.callWidget(LineReader.REDRAW_LINE);
-
-            lastWordChecked[0] = "";
-
-        } else {
-
-            System.err.print("\u0007");
-            System.err.flush();
-
-            lastWordChecked[0] = word;
-        }
-    }
-}
+                String lcp = findLongestCommonPrefix(matches);
+                if (lcp.length() > word.length()) {
+                    candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
+                    lastWordChecked = "";
+                } else {
+                    if (lastWordChecked.equals(word)) {
+                        System.out.println();
+                        System.out.println(String.join("  ", matches));
+                        reader1.callWidget(LineReader.REDRAW_LINE);
+                        lastWordChecked = "";
+                    } else {
+                        System.err.print("\u0007");
+                        System.err.flush();
+                        lastWordChecked = word;
+                    }
+                }
+            } else {
+                for (String match : matches) {
+                    boolean shouldAppendSpace = !match.endsWith("/");
+                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
+                }
+                lastWordChecked = "";
+            }
+        };
 
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
         parser.setEscapeChars(new char[0]);
@@ -235,7 +221,6 @@ public class Main {
 
         String command = parts.get(0);
 
-        // Track custom built-in registrations for programmable completion
         if (command.equals("complete")) {
             if (parts.size() >= 3 && parts.get(1).equals("-p")) {
                 String targetCommand = parts.get(2);
@@ -416,211 +401,51 @@ public class Main {
         }
     }
 
-    private static boolean isBuiltin(String cmd) {
-        return List.of(
-                "echo",
-                "exit",
-                "type",
-                "pwd",
-                "cd",
-                "jobs",
-                "complete").contains(cmd);
-    }
-
-    private static boolean pipelineContainsBuiltin(List<List<String>> commands) {
-        for (List<String> cmd : commands) {
-            if (!cmd.isEmpty() && isBuiltin(cmd.get(0))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static String executeBuiltinCapture(List<String> args) {
-        if (args.isEmpty()) {
-            return "";
-        }
-
-        String command = args.get(0);
-
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-        PrintStream oldOut = System.out;
-
-        try {
-            System.setOut(new PrintStream(baos));
-
-            if (command.equals("echo")) {
-
-                for (int i = 1; i < args.size(); i++) {
-                    if (i > 1)
-                        System.out.print(" ");
-                    System.out.print(args.get(i));
-                }
-                System.out.println();
-
-            } else if (command.equals("pwd")) {
-
-                System.out.println(System.getProperty("user.dir"));
-
-            } else if (command.equals("type")) {
-
-                if (args.size() > 1) {
-                    String target = args.get(1);
-
-                    if (isBuiltin(target)) {
-                        System.out.println(target + " is a shell builtin");
-                    } else {
-                        String path = getPathToCommand(target);
-
-                        if (path != null) {
-                            System.out.println(target + " is " + path);
-                        } else {
-                            System.out.println(target + ": not found");
-                        }
-                    }
-                }
-
-            } else if (command.equals("jobs")) {
-
-                for (int i = 0; i < activeJobs.size(); i++) {
-                    BackgroundJob job = activeJobs.get(i);
-
-                    String status = job.process.isAlive()
-                            ? "Running"
-                            : "Done";
-
-                    String padded = String.format("%-24s", status);
-
-                    char statusChar = (i == activeJobs.size() - 1)
-                            ? '+'
-                            : ((i == activeJobs.size() - 2)
-                                    ? '-'
-                                    : ' ');
-
-                    System.out.println(
-                            "[" + job.id + "]"
-                                    + statusChar
-                                    + "  "
-                                    + padded
-                                    + job.fullCommand);
-                }
-            }
-
-        } finally {
-            System.out.flush();
-            System.setOut(oldOut);
-        }
-
-        return baos.toString();
-    }
-
-    private static void runNativePipeline(List<List<String>> commands)
-            throws Exception {
-
-        List<ProcessBuilder> builders = new ArrayList<>();
-
-        for (List<String> cmd : commands) {
-
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.directory(new File(System.getProperty("user.dir")));
-
-            builders.add(pb);
-        }
-
-        builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
-
-        builders.get(builders.size() - 1)
-                .redirectOutput(ProcessBuilder.Redirect.INHERIT);
-
-        builders.get(builders.size() - 1)
-                .redirectError(ProcessBuilder.Redirect.INHERIT);
-
-        List<Process> processes = ProcessBuilder.startPipeline(builders);
-
-        processes.get(processes.size() - 1).waitFor();
-    }
-
     private static void handlePipeline(List<String> parts) {
-
-        List<List<String>> commands = new ArrayList<>();
-        List<String> current = new ArrayList<>();
-
+        List<ProcessBuilder> builders = new ArrayList<>();
+        List<String> currentCmdArgs = new ArrayList<>();
         for (String token : parts) {
-
             if (token.equals("|")) {
-                commands.add(new ArrayList<>(current));
-                current.clear();
+                if (!currentCmdArgs.isEmpty()) {
+                    builders.add(createPipelineProcessBuilder(currentCmdArgs));
+                    currentCmdArgs.clear();
+                }
             } else {
-                current.add(token);
+                currentCmdArgs.add(token);
             }
         }
-
-        if (!current.isEmpty()) {
-            commands.add(current);
-        }
+        if (!currentCmdArgs.isEmpty())
+            builders.add(createPipelineProcessBuilder(currentCmdArgs));
+        if (builders.isEmpty())
+            return;
 
         try {
-
-            if (!pipelineContainsBuiltin(commands)) {
-                runNativePipeline(commands);
-                return;
-            }
-            String pipeInput = "";
-
-            for (int i = 0; i < commands.size(); i++) {
-
-                List<String> cmd = commands.get(i);
-                String command = cmd.get(0);
-
-                boolean last = (i == commands.size() - 1);
-
-                if (isBuiltin(command)) {
-
-                    pipeInput = executeBuiltinCapture(cmd);
-
-                    if (last) {
-                        System.out.print(pipeInput);
-                    }
-
-                } else {
-
-                    ProcessBuilder pb = new ProcessBuilder(cmd);
-                    pb.directory(new File(System.getProperty("user.dir")));
-
-                    Process process = pb.start();
-
-                    if (!pipeInput.isEmpty()) {
-                        try (OutputStream os = process.getOutputStream()) {
-                            os.write(pipeInput.getBytes());
-                        }
-                    } else {
-                        process.getOutputStream().close();
-                    }
-
-                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-                    try (InputStream is = process.getInputStream()) {
-                        byte[] buffer = new byte[8192];
-                        int n;
-
-                        while ((n = is.read(buffer)) != -1) {
-                            baos.write(buffer, 0, n);
-                        }
-                    }
-
-                    process.waitFor();
-
-                    pipeInput = baos.toString();
-
-                    if (last) {
-                        System.out.print(pipeInput);
-                    }
-                }
-            }
-
+            builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
+            builders.get(builders.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
+            builders.get(builders.size() - 1).redirectError(ProcessBuilder.Redirect.INHERIT);
+            List<Process> pipelineProcesses = ProcessBuilder.startPipeline(builders);
+            pipelineProcesses.get(pipelineProcesses.size() - 1).waitFor();
         } catch (Exception e) {
             System.out.println("Pipeline execution error");
         }
+    }
+
+    private static ProcessBuilder createPipelineProcessBuilder(List<String> cmdArgs) {
+        String baseCmd = cmdArgs.get(0);
+        List<String> finalExecutionList = new ArrayList<>();
+        if (List.of("echo", "type", "pwd", "cd", "jobs").contains(baseCmd)) {
+            finalExecutionList.add("./your_program.sh");
+            finalExecutionList.add("-c");
+            finalExecutionList.add(String.join(" ", cmdArgs));
+        } else {
+            String realPath = getPathToCommand(baseCmd);
+            finalExecutionList.add(realPath != null ? realPath : baseCmd);
+            for (int i = 1; i < cmdArgs.size(); i++)
+                finalExecutionList.add(cmdArgs.get(i));
+        }
+        ProcessBuilder pb = new ProcessBuilder(finalExecutionList);
+        pb.directory(new File(System.getProperty("user.dir")));
+        return pb;
     }
 
     private static List<String> parseArguments(String input) {
