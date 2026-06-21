@@ -15,6 +15,14 @@
         <java.version>26</java.version>
     </properties>
 
+    <dependencies>
+    <dependency>
+        <groupId>org.jline</groupId>
+        <artifactId>jline</artifactId>
+        <version>3.26.3</version>
+    </dependency>
+</dependencies>
+
     <build>
         <plugins>
             <plugin>

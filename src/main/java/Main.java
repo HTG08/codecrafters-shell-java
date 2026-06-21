@@ -2,12 +2,10 @@ import java.io.File;
 import java.io.PrintWriter;
 import java.io.FileWriter;
 import java.util.ArrayList;
-import java.util.Scanner;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
 import org.jline.reader.Completer;
 import org.jline.reader.Candidate;
-import org.jline.reader.ParsedLine;
 import org.jline.reader.LineReader.Option;
 import java.util.List;
 
