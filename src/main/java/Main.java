@@ -368,18 +368,40 @@ public class Main {
                     }
                 }
             } else if (command.equals("history")) {
-                int startIdx = 0;
-                if (commandArgs.size() > 1) {
-                    try {
-                        int limit = Integer.parseInt(commandArgs.get(1));
-                        startIdx = Math.max(0, commandHistory.size() - limit);
-                    } catch (NumberFormatException e) {
+                if (commandArgs.size() > 1 && commandArgs.get(1).equals("-r")) {
+                    // Read history from file instead of showing it
+                    if (commandArgs.size() > 2) {
+                        String filePath = commandArgs.get(2);
+                        try {
+                            File file = new File(filePath);
+                            if (file.exists() && file.isFile()) {
+                                List<String> lines = Files.readAllLines(Paths.get(filePath));
+                                for (String line : lines) {
+                                    if (!line.trim().isEmpty()) {
+                                        // Insert historical items into both storage and JLine UI widget
+                                        commandHistory.add(commandHistory.size() - 1, line);
+                                        reader.getHistory().add(line);
+                                    }
+                                }
+                            }
+                        } catch (Exception e) {
+                            // Silently fail or log if the file isn't readable
+                        }
                     }
-                }
-                for (int i = startIdx; i < commandHistory.size(); i++) {
-                    System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
-                }
-            } else if (command.equals("jobs")) {
+                } else {
+                    // Default behavior: show the history list
+                    int startIdx = 0;
+                    if (commandArgs.size() > 1) {
+                        try {
+                            int limit = Integer.parseInt(commandArgs.get(1));
+                            startIdx = Math.max(0, commandHistory.size() - limit);
+                        } catch (NumberFormatException e) {
+                        }
+                    }
+                    for (int i = startIdx; i < commandHistory.size(); i++) {
+                        System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
+                    }
+                }else if (command.equals("jobs")) {
                 List<BackgroundJob> doneInJobs = new ArrayList<>();
                 for (int i = 0; i < activeJobs.size(); i++) {
                     BackgroundJob job = activeJobs.get(i);
