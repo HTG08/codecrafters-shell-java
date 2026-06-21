@@ -18,57 +18,12 @@ public class Main {
     // --- 1. THE JLINE BYPASS PARSER ---
     // This stops JLine from eating your quotes and backslashes before they reach
     // your state machine
-    static class RawParser implements Parser {
-        @Override
-        public org.jline.reader.CompletingParsedLine parse(String line, int cursor, Parser.ParseContext context) {
-            return new org.jline.reader.CompletingParsedLine() {
-                @Override
-                public String word() {
-                    return line;
-                } // Force return full raw line
-
-                @Override
-                public int wordCursor() {
-                    return cursor;
-                }
-
-                @Override
-                public int wordIndex() {
-                    return 0;
-                }
-
-                @Override
-                public List<String> words() {
-                    return List.of(line);
-                }
-
-                @Override
-                public String line() {
-                    return line;
-                }
-
-                @Override
-                public int cursor() {
-                    return cursor;
-                }
-
-                // CRUCIAL: Protect the raw sequence from JLine's unescaping logic
-                @Override
-                public CharSequence escape(CharSequence candidate, boolean complete) {
-                    return candidate;
-                }
-
-                @Override
-                public int rawWordCursor() {
-                    return cursor;
-                }
-
-                @Override
-                public int rawWordLength() {
-                    return line.length();
-                }
-            };
-        }
+    // This tells JLine's default parser to leave your backslashes and quotes
+    // completely alone
+    private static org.jline.reader.impl.DefaultParser createParser() {
+        org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
+        parser.setEscapeChars(new char[0]);
+        return parser;
     }
 
     private static String findExecutable(String command) {
@@ -170,7 +125,7 @@ public class Main {
         // --- 4. THE CORRECT READER INITIALIZATION ---
         LineReader reader = LineReaderBuilder.builder()
                 .completer(completer)
-                .parser(new RawParser()) // Keeps string inputs raw
+                .parser(createParser()) // <-- Change this line here!
                 .option(Option.AUTO_MENU, false)
                 .build();
 
