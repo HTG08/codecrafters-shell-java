@@ -20,6 +20,7 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
     private static final List<String> commandHistory = new ArrayList<>();
+    private static int lastAppendedIndex = 0; // Tracks what has already been written out via history -a
     private static LineReader reader; // Elevated to static so executeSingleCommandLine can interact with history
 
     private static String lastWordChecked = null;
@@ -387,6 +388,7 @@ public class Main {
                                         }
                                     }
                                 }
+                                lastAppendedIndex = commandHistory.size();
                             }
                         } catch (Exception e) {
                         }
@@ -404,6 +406,35 @@ public class Main {
                             }
 
                             Files.write(finalPath, commandHistory);
+                        } catch (Exception e) {
+                        }
+                    }
+                } else if (commandArgs.size() > 1 && commandArgs.get(1).equals("-a")) {
+                    if (commandArgs.size() > 2) {
+                        String filePath = commandArgs.get(2);
+                        try {
+                            Path workingDir = Paths.get(System.getProperty("user.dir"));
+                            Path finalPath = workingDir.resolve(filePath).normalize();
+
+                            File parentFile = finalPath.toFile().getParentFile();
+                            if (parentFile != null) {
+                                parentFile.mkdirs();
+                            }
+
+                            List<String> newLinesToAppend = new ArrayList<>();
+                            for (int i = lastAppendedIndex; i < commandHistory.size(); i++) {
+                                newLinesToAppend.add(commandHistory.get(i));
+                            }
+
+                            if (!newLinesToAppend.isEmpty()) {
+                                Files.write(
+                                        finalPath,
+                                        newLinesToAppend,
+                                        java.nio.file.StandardOpenOption.CREATE,
+                                        java.nio.file.StandardOpenOption.APPEND);
+                            }
+
+                            lastAppendedIndex = commandHistory.size();
                         } catch (Exception e) {
                         }
                     }
