@@ -186,11 +186,11 @@ public class Main {
             }
 
             // --- Determine Autocomplete Action ---
+            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
-                if (!word.isEmpty()) { // Only ring bell if they actually typed something invalid
-                    reader1.getTerminal().writer().print("\u0007");
-                    reader1.getTerminal().writer().flush();
-                }
+                // Unconditionally ring the bell character when no matches exist
+                reader1.getTerminal().writer().print("\u0007");
+                reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
                 String singleMatch = matches.iterator().next();
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
