@@ -111,6 +111,12 @@ public class Main {
         // --- 3. AUTOCOMPLETE COMPLETER (Let JLine handle the trailing space
         // automatically) ---
         Completer completer = (reader, line, candidates) -> {
+            // If the user has already moved past the command word, don't autocomplete
+            // commands
+            if (line.words().size() > 1) {
+                return;
+            }
+
             String word = line.word();
 
             if ("echo".startsWith(word) && !word.isEmpty()) {
