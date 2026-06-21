@@ -206,6 +206,28 @@ public class Main {
                 .option(Option.AUTO_MENU, false)
                 .build();
 
+        // Load history from HISTFILE on startup if defined
+        String histFileEnv = System.getenv("HISTFILE");
+        if (histFileEnv != null && !histFileEnv.trim().isEmpty()) {
+            try {
+                Path histPath = Paths.get(System.getProperty("user.dir")).resolve(histFileEnv).normalize();
+                File file = histPath.toFile();
+                if (file.exists() && file.isFile()) {
+                    List<String> lines = Files.readAllLines(histPath);
+                    for (String line : lines) {
+                        if (!line.trim().isEmpty()) {
+                            commandHistory.add(line);
+                            if (reader != null) {
+                                reader.getHistory().add(line);
+                            }
+                        }
+                    }
+                    lastAppendedIndex = commandHistory.size();
+                }
+            } catch (Exception e) {
+            }
+        }
+
         while (true) {
             List<BackgroundJob> toRemove = new ArrayList<>();
             for (int i = 0; i < activeJobs.size(); i++) {
