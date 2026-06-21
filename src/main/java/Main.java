@@ -54,9 +54,6 @@ public class Main {
             } else if (inDoubleQuotes) {
 
                 if (c == '\\') {
-                    inDoubleQuotes = false;
-
-                } else if (c == '"') {
 
                     if (i + 1 < input.length()) {
 
@@ -65,7 +62,6 @@ public class Main {
                         if (next == '"' || next == '\\' || next == '$') {
                             current.append(next);
                             i++;
-
                         } else {
                             current.append('\\');
                         }
@@ -74,7 +70,12 @@ public class Main {
                         current.append('\\');
                     }
 
+                } else if (c == '"') {
+
+                    inDoubleQuotes = false;
+
                 } else {
+
                     current.append(c);
                 }
 
@@ -106,7 +107,9 @@ public class Main {
             }
         }
 
-        if (current.length() > 0) {
+        if (current.length() > 0)
+
+        {
             args.add(current.toString());
         }
 
