@@ -181,6 +181,16 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
+        // Handle direct execution via the recursive launcher strategy (-c) shown in
+        // code examples
+        if (args.length >= 2 && args[0].equals("-c")) {
+            List<String> parts = parseCommand(args[1]);
+            if (!parts.isEmpty() && isBuiltin(parts.get(0))) {
+                executeBuiltin(parts, System.out);
+                System.exit(0);
+            }
+        }
+
         Completer completer = (reader1, line, candidates) -> {
             String word = line.word();
             java.util.Set<String> matches = new java.util.TreeSet<>();
@@ -228,8 +238,6 @@ public class Main {
                 }
             }
 
-            // Only enter default fallbacks if this command DOES NOT have a custom script
-            // handling it
             if (matches.isEmpty() && !contextHasCustomCompleter) {
                 if (line.words().size() <= 1 && !word.isEmpty()) {
                     List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
@@ -280,8 +288,9 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                reader1.getTerminal().writer().print("\u0007");
-                reader1.getTerminal().writer().flush();
+                // Use JLine's native beep signaling to interface with the terminal harness
+                // cleanly
+                reader1.getTerminal().beep();
             } else {
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
