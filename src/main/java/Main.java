@@ -228,7 +228,6 @@ public class Main {
             if (trimmedInput.isEmpty())
                 continue;
 
-            // Track raw instruction inside shell history
             commandHistory.add(input);
 
             executeSingleCommandLine(input);
@@ -368,9 +367,16 @@ public class Main {
                     }
                 }
             } else if (command.equals("history")) {
-                // Iterates and prints command items sequentially with precise 5-space right
-                // alignment
-                for (int i = 0; i < commandHistory.size(); i++) {
+                int startIdx = 0;
+                if (commandArgs.size() > 1) {
+                    try {
+                        int limit = Integer.parseInt(commandArgs.get(1));
+                        startIdx = Math.max(0, commandHistory.size() - limit);
+                    } catch (NumberFormatException e) {
+                        // If argument is invalid, default to showing everything
+                    }
+                }
+                for (int i = startIdx; i < commandHistory.size(); i++) {
                     System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
                 }
             } else if (command.equals("jobs")) {
