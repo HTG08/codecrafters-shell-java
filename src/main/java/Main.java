@@ -152,15 +152,17 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         // --- 3. AUTOCOMPLETE COMPLETER WITH TRAILING SPACES ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Let JLine handle the trailing space
+        // automatically) ---
         Completer completer = (reader, line, candidates) -> {
             String word = line.word();
 
             if ("echo".startsWith(word) && !word.isEmpty()) {
-                candidates.add(new Candidate("echo ", "echo ", null, null, null, null, true));
+                candidates.add(new Candidate("echo", "echo", null, null, null, null, true));
             }
 
             if ("exit".startsWith(word) && !word.isEmpty()) {
-                candidates.add(new Candidate("exit ", "exit ", null, null, null, null, true));
+                candidates.add(new Candidate("exit", "exit", null, null, null, null, true));
             }
         };
 
