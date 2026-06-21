@@ -430,10 +430,20 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // --- STRATEGY E: RENDER BACKGROUND JOB SPECIFICATION LIST ---
-                for (Job job : backgroundJobs) {
+                // --- STRATEGY E: DYNAMIC MARKER EVALUATION FOR MULTIPLE JOBS ---
+                int totalJobs = backgroundJobs.size();
+                for (int i = 0; i < totalJobs; i++) {
+                    Job job = backgroundJobs.get(i);
+                    String marker = " ";
+
+                    if (i == totalJobs - 1) {
+                        marker = "+"; // Most recently added
+                    } else if (i == totalJobs - 2) {
+                        marker = "-"; // Second most recently added
+                    }
+
                     String statusPadded = String.format("%-24s", job.status);
-                    System.out.println("[" + job.jobNumber + "]+  " + statusPadded + job.commandString);
+                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusPadded + job.commandString);
                 }
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
@@ -457,7 +467,7 @@ public class Main {
                 }
             } else if (command.equals("complete")) {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
-                    String targetCommand = targetCommand = parts.get(2);
+                    String targetCommand = parts.get(2);
                     if (completionRegistry.containsKey(targetCommand)) {
                         System.out.println(
                                 "complete -C '" + completionRegistry.get(targetCommand) + "' " + targetCommand);
@@ -565,7 +575,6 @@ public class Main {
                         System.out.println("[" + nextJobNumber + "] " + process.pid());
                         System.out.flush();
 
-                        // Build the full command string for listing later (re-appended with " &")
                         String commandStr = String.join(" ", commandParts) + " &";
                         backgroundJobs.add(new Job(nextJobNumber, process.pid(), commandStr, "Running"));
 
