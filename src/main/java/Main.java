@@ -70,8 +70,6 @@ public class Main {
         }
     }
 
-    }
-
     private static String findExecutable(String command) {
         String pathEnv = System.getenv("PATH");
         if (pathEnv == null) {
@@ -353,10 +351,11 @@ public class Main {
 
                     Process process = pb.start();
                     process.waitFor();
+               // ... (previous process execution code)
                 } else {
                     System.out.println(commandParts.get(0) + ": command not found");
                 }
             }
-        }
+        } // <--- Closes the while(true) loop and main method
     }
-}
+// <--- Closes the Main class (This should be the absolute last line)
