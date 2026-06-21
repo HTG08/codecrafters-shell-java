@@ -289,11 +289,11 @@ public class Main {
                     }
                 }
             }
-            // For external commands without custom completers, no completion (bell will
-            // ring)
 
-            if (matches.isEmpty()) {
-                // Ring the ASCII Bell
+            // CRITICAL CHANGE HERE:
+            // If there's an ambiguous match (size > 1) for a custom handler or no match at
+            // all, ring the bell!
+            if (matches.isEmpty() || (hasCustomCompleter && matches.size() > 1)) {
                 System.err.print("\u0007");
                 System.err.flush();
             } else {
