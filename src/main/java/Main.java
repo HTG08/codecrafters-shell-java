@@ -53,10 +53,10 @@ public class Main {
 
             } else if (inDoubleQuotes) {
 
-                if (c == '"') {
+                if (c == '\\') {
                     inDoubleQuotes = false;
 
-                } else if (c == '\\') {
+                } else if (c == '"') {
 
                     if (i + 1 < input.length()) {
 
@@ -65,6 +65,7 @@ public class Main {
                         if (next == '"' || next == '\\' || next == '$') {
                             current.append(next);
                             i++;
+
                         } else {
                             current.append('\\');
                         }
