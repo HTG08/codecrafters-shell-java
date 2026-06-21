@@ -18,6 +18,9 @@ public class Main {
     // --- STATIC MAP REGISTRY FOR CUSTOM COMPLETIONS ---
     private static java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
+    // --- JOB SEED TRACKING FOR BACKGROUND JOBS ---
+    private static int nextJobNumber = 1;
+
     // --- 1. THE JLINE BYPASS PARSER ---
     private static org.jline.reader.impl.DefaultParser createParser() {
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
@@ -349,7 +352,7 @@ public class Main {
                 continue;
             }
 
-            String command = parts.get(0);
+            String command = parts.get(0).trim();
 
             if (command.equals("exit")) {
                 break;
@@ -412,9 +415,7 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // --- STRATEGY D: REGISTER JOBS BUILTIN (EMPTY CHASSIS) ---
-                // For now, producing no output when there are no jobs is exactly what is
-                // needed.
+                // Empty chassis for now
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
@@ -459,7 +460,7 @@ public class Main {
                     continue;
                 }
 
-                String target = parts.get(1);
+                String target = parts.get(1).trim();
                 if (target.equals("echo") || target.equals("exit") || target.equals("type") || target.equals("pwd")
                         || target.equals("cd") || target.equals("complete") || target.equals("jobs")) {
                     System.out.println(target + " is a shell builtin");
@@ -472,6 +473,17 @@ public class Main {
                     }
                 }
             } else {
+                // --- EXTERNAL COMMAND MANAGEMENT ---
+                boolean isBackgroundJob = false;
+                if (!parts.isEmpty() && parts.get(parts.size() - 1).equals("&")) {
+                    isBackgroundJob = true;
+                    parts.remove(parts.size() - 1);
+                }
+
+                if (parts.isEmpty()) {
+                    continue;
+                }
+
                 String stdoutFile = null;
                 String stderrFile = null;
                 boolean stdoutAppend = false;
@@ -529,7 +541,14 @@ public class Main {
                     }
 
                     Process process = pb.start();
-                    process.waitFor();
+
+                    if (isBackgroundJob) {
+                        // Immediately print the job configuration metadata and avoid waiting
+                        System.out.println("[" + nextJobNumber + "] " + process.pid());
+                        nextJobNumber++;
+                    } else {
+                        process.waitFor();
+                    }
                 } else {
                     System.out.println(commandParts.get(0) + ": command not found");
                 }
