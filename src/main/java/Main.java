@@ -112,27 +112,46 @@ public class Main {
         // automatically) ---
         // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
         // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Builtins + PATH Executables) ---
         Completer completer = (reader1, line, candidates) -> {
-            // If the user has already moved past the command word, don't autocomplete
-            // commands
             if (line.words().size() > 1) {
                 return;
             }
 
             String word = line.word();
+            if (word.isEmpty())
+                return;
 
-            if ("echo".startsWith(word) && !word.isEmpty()) {
-                candidates.add(new Candidate("echo", "echo", null, null, null, null, true));
+            // 1. Check Builtins
+            List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
+            for (String builtin : builtins) {
+                if (builtin.startsWith(word)) {
+                    candidates.add(new Candidate(builtin, builtin, null, null, null, null, true));
+                }
             }
 
-            if ("exit".startsWith(word) && !word.isEmpty()) {
-                candidates.add(new Candidate("exit", "exit", null, null, null, null, true));
+            // 2. Check Executables in PATH
+            String pathEnv = System.getenv("PATH");
+            if (pathEnv != null) {
+                String[] paths = pathEnv.split(File.pathSeparator);
+                for (String dirPath : paths) {
+                    File dir = new File(dirPath);
+                    if (dir.exists() && dir.isDirectory()) {
+                        File[] files = dir.listFiles();
+                        if (files != null) {
+                            for (File file : files) {
+                                if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
+                                    candidates.add(new Candidate(file.getName(), file.getName(), null, null, null, null,
+                                            true));
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
-            // If the user tried to complete something, but no matching candidates were
-            // found
-            if (candidates.isEmpty() && !word.isEmpty()) {
-                // Ring the terminal bell character (\x07)
+            // 3. Ring bell if absolutely nothing matches
+            if (candidates.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             }
