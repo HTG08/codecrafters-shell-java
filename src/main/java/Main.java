@@ -18,8 +18,23 @@ public class Main {
     // --- STATIC MAP REGISTRY FOR CUSTOM COMPLETIONS ---
     private static java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
-    // --- JOB SEED TRACKING FOR BACKGROUND JOBS ---
+    // --- JOB MANAGEMENT STRUCTURES ---
     private static int nextJobNumber = 1;
+    private static List<Job> backgroundJobs = new ArrayList<>();
+
+    private static class Job {
+        int jobNumber;
+        long pid;
+        String commandString;
+        String status;
+
+        public Job(int jobNumber, long pid, String commandString, String status) {
+            this.jobNumber = jobNumber;
+            this.pid = pid;
+            this.commandString = commandString;
+            this.status = status;
+        }
+    }
 
     // --- 1. THE JLINE BYPASS PARSER ---
     private static org.jline.reader.impl.DefaultParser createParser() {
@@ -415,7 +430,11 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // Empty chassis for now
+                // --- STRATEGY E: RENDER BACKGROUND JOB SPECIFICATION LIST ---
+                for (Job job : backgroundJobs) {
+                    String statusPadded = String.format("%-24s", job.status);
+                    System.out.println("[" + job.jobNumber + "]+  " + statusPadded + job.commandString);
+                }
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
@@ -438,7 +457,7 @@ public class Main {
                 }
             } else if (command.equals("complete")) {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
-                    String targetCommand = parts.get(2);
+                    String targetCommand = targetCommand = parts.get(2);
                     if (completionRegistry.containsKey(targetCommand)) {
                         System.out.println(
                                 "complete -C '" + completionRegistry.get(targetCommand) + "' " + targetCommand);
@@ -518,7 +537,6 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(commandParts);
                     pb.directory(new File(currentDirectory));
 
-                    // Setup Redirections - Inherit terminal descriptor maps explicitly
                     if (stdoutFile != null) {
                         File file = new File(stdoutFile);
                         if (!file.isAbsolute()) {
@@ -545,7 +563,12 @@ public class Main {
 
                     if (isBackgroundJob) {
                         System.out.println("[" + nextJobNumber + "] " + process.pid());
-                        System.out.flush(); // Ensure metadata flushes instantly
+                        System.out.flush();
+
+                        // Build the full command string for listing later (re-appended with " &")
+                        String commandStr = String.join(" ", commandParts) + " &";
+                        backgroundJobs.add(new Job(nextJobNumber, process.pid(), commandStr, "Running"));
+
                         nextJobNumber++;
                     } else {
                         process.waitFor();
