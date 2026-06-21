@@ -20,9 +20,7 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
-    // Fix: Initialize to null so it doesn't match an empty string on the first Tab
-    // press
-    private static String lastWordChecked = null;
+    private static String lastWordChecked = "";
 
     private static class BackgroundJob {
         int id;
@@ -111,7 +109,6 @@ public class Main {
                 }
             }
 
-            // Fallback to local files/directory completion
             if (isCompletingArguments && matches.isEmpty()) {
                 try {
                     String searchPath = word;
@@ -168,31 +165,33 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                reader1.callWidget(LineReader.BEEP);
-                lastWordChecked = null;
+                System.err.print("\u0007");
+                System.err.flush();
+                lastWordChecked = "";
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
                 if (lcp.length() > word.length()) {
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    lastWordChecked = null;
+                    lastWordChecked = "";
                 } else {
-                    // Fix: Properly compare using safe null checks for proper dual-tab triggering
-                    if (lastWordChecked != null && lastWordChecked.equals(word)) {
+                    if (lastWordChecked.equals(word)) {
                         System.out.println();
                         System.out.println(String.join("  ", matches));
                         reader1.callWidget(LineReader.REDRAW_LINE);
-                        lastWordChecked = null;
+                        lastWordChecked = "";
                     } else {
-                        reader1.callWidget(LineReader.BEEP);
+                        System.err.print("\u0007");
+                        System.err.flush();
                         lastWordChecked = word;
                     }
                 }
             } else {
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
-                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
+                    String suffixStr = shouldAppendSpace ? " " : null;
+                    candidates.add(new Candidate(match, match, null, null, suffixStr, null, shouldAppendSpace));
                 }
-                lastWordChecked = null;
+                lastWordChecked = "";
             }
         };
 
@@ -454,10 +453,19 @@ public class Main {
             return;
 
         try {
+            // Set up initial standard input inheritance and final standard output/error
+            // inheritance
             builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
             builders.get(builders.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
             builders.get(builders.size() - 1).redirectError(ProcessBuilder.Redirect.INHERIT);
+
+            // Loop through middle stages ensuring standard error routes correctly
+            for (int i = 0; i < builders.size() - 1; i++) {
+                builders.get(i).redirectError(ProcessBuilder.Redirect.INHERIT);
+            }
+
             List<Process> pipelineProcesses = ProcessBuilder.startPipeline(builders);
+            // Wait for the final process in the multi-stage pipeline to finish
             pipelineProcesses.get(pipelineProcesses.size() - 1).waitFor();
         } catch (Exception e) {
             System.out.println("Pipeline execution error");
@@ -467,8 +475,6 @@ public class Main {
     private static ProcessBuilder createPipelineProcessBuilder(List<String> cmdArgs) {
         String baseCmd = cmdArgs.get(0);
         List<String> finalExecutionList = new ArrayList<>();
-        // This structural routing correctly catches builtins inside pipelines and
-        // forwards them to -c flag execution
         if (List.of("echo", "type", "pwd", "cd", "jobs").contains(baseCmd)) {
             finalExecutionList.add("./your_program.sh");
             finalExecutionList.add("-c");
