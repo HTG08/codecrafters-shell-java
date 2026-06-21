@@ -69,44 +69,62 @@ public class Main {
             boolean isCompletingArguments = words.size() > 1 || (words.size() == 1 && word.isEmpty());
             boolean hasCustomCompleter = !firstWord.isEmpty() && completionRegistry.containsKey(firstWord);
 
-            if (hasCustomCompleter && isCompletingArguments) {
-                String scriptPath = completionRegistry.get(firstWord);
-                try {
-                    String cmdName = firstWord;
-                    String currentWord = word;
-                    int currentWordIndex = line.wordIndex();
-                    String previousWord = "";
-                    if (currentWordIndex > 1 && (currentWordIndex - 1) < words.size()) {
-                        previousWord = words.get(currentWordIndex - 1);
-                    } else if (currentWordIndex == 1 && words.size() > 0) {
-                        previousWord = words.get(0);
+            if (isCompletingArguments) {
+                if (hasCustomCompleter) {
+                    String scriptPath = completionRegistry.get(firstWord);
+                    try {
+                        String cmdName = firstWord;
+                        String currentWord = word;
+                        int currentWordIndex = line.wordIndex();
+                        String previousWord = "";
+                        if (currentWordIndex > 1 && (currentWordIndex - 1) < words.size()) {
+                            previousWord = words.get(currentWordIndex - 1);
+                        } else if (currentWordIndex == 1 && words.size() > 0) {
+                            previousWord = words.get(0);
+                        }
+
+                        List<String> processArgs = new ArrayList<>();
+                        processArgs.add(scriptPath);
+                        processArgs.add(cmdName);
+                        processArgs.add(currentWord);
+                        processArgs.add(previousWord);
+
+                        ProcessBuilder pb = new ProcessBuilder(processArgs)
+                                .directory(new File(System.getProperty("user.dir")));
+                        java.util.Map<String, String> env = pb.environment();
+                        env.put("COMP_LINE", line.line());
+                        env.put("COMP_POINT", String.valueOf(line.cursor()));
+
+                        Process process = pb.start();
+                        try (java.io.BufferedReader r = new java.io.BufferedReader(
+                                new java.io.InputStreamReader(process.getInputStream()))) {
+                            String lineOutput;
+                            while ((lineOutput = r.readLine()) != null) {
+                                lineOutput = lineOutput.trim();
+                                if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
+                                    matches.add(lineOutput);
+                                }
+                            }
+                        }
+                        process.waitFor();
+                    } catch (Exception e) {
                     }
-
-                    List<String> processArgs = new ArrayList<>();
-                    processArgs.add(scriptPath);
-                    processArgs.add(cmdName);
-                    processArgs.add(currentWord);
-                    processArgs.add(previousWord);
-
-                    ProcessBuilder pb = new ProcessBuilder(processArgs)
-                            .directory(new File(System.getProperty("user.dir")));
-                    java.util.Map<String, String> env = pb.environment();
-                    env.put("COMP_LINE", line.line());
-                    env.put("COMP_POINT", String.valueOf(line.cursor()));
-
-                    Process process = pb.start();
-                    try (java.io.BufferedReader r = new java.io.BufferedReader(
-                            new java.io.InputStreamReader(process.getInputStream()))) {
-                        String lineOutput;
-                        while ((lineOutput = r.readLine()) != null) {
-                            lineOutput = lineOutput.trim();
-                            if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
-                                matches.add(lineOutput);
+                } else {
+                    // Fallback to local filename/directory autocompletion!
+                    File currentDir = new File(System.getProperty("user.dir"));
+                    File[] files = currentDir.listFiles();
+                    if (files != null) {
+                        for (File f : files) {
+                            String name = f.getName();
+                            if (name.startsWith(word)) {
+                                if (f.isDirectory()) {
+                                    matches.add(name + "/");
+                                } else {
+                                    matches.add(name);
+                                }
                             }
                         }
                     }
-                    process.waitFor();
-                } catch (Exception e) {
                 }
             } else if (isCompletingCommand) {
                 List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
