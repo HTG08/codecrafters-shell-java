@@ -107,6 +107,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
+        // --- 3. AUTOCOMPLETE COMPLETER (With Longest Common Prefix Logic) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -120,7 +121,6 @@ public class Main {
                 return;
             }
 
-            // --- Track TAB count for the exact same input prefix ---
             if (word.equals(lastWord[0])) {
                 tabCount[0]++;
             } else {
@@ -163,23 +163,45 @@ public class Main {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
-                // Scenario B: Exactly one match -> Pass directly to JLine candidates list
+                // Scenario B: Exactly one match -> Complete it with a trailing space
                 String singleMatch = matches.iterator().next();
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, true));
             } else {
                 // Scenario C: Multiple options share this prefix!
-                if (tabCount[0] == 1) {
-                    // First Tab: Ring the bell and leave line empty
-                    reader1.getTerminal().writer().print("\u0007");
-                    reader1.getTerminal().writer().flush();
-                } else {
-                    // Second Tab: Print options on a clean line and redraw the prompt
-                    System.out.println();
-                    System.out.println(String.join("  ", matches));
+                // Calculate the Longest Common Prefix (LCP)
+                String lcp = null;
+                for (String match : matches) {
+                    if (lcp == null) {
+                        lcp = match;
+                    } else {
+                        int j = 0;
+                        while (j < lcp.length() && j < match.length() && lcp.charAt(j) == match.charAt(j)) {
+                            j++;
+                        }
+                        lcp = lcp.substring(0, j);
+                    }
+                }
 
-                    reader1.callWidget(LineReader.REDRAW_LINE);
-                    reader1.callWidget(LineReader.REDISPLAY);
-                    tabCount[0] = 0; // Reset tracking count
+                if (lcp != null && lcp.length() > word.length()) {
+                    // We can expand the string to the common prefix!
+                    // Pass it to JLine WITHOUT a trailing space (complete = false)
+                    candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
+                    tabCount[0] = 0; // Reset tracking since line state changed
+                } else {
+                    // We are already at the LCP and cannot expand further
+                    if (tabCount[0] == 1) {
+                        // First Tab: Just ring the bell
+                        reader1.getTerminal().writer().print("\u0007");
+                        reader1.getTerminal().writer().flush();
+                    } else {
+                        // Second Tab: Show all matching possibilities
+                        System.out.println();
+                        System.out.println(String.join("  ", matches));
+
+                        reader1.callWidget(LineReader.REDRAW_LINE);
+                        reader1.callWidget(LineReader.REDISPLAY);
+                        tabCount[0] = 0;
+                    }
                 }
             }
         };
