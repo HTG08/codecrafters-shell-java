@@ -360,10 +360,10 @@ public class Main {
                     String scriptPath = parts.get(2);
                     String targetCommand = parts.get(3);
                     completionRegistry.put(targetCommand, scriptPath);
-                } else {
+              } else {
                     continue;
                 }
-            } // This bracket safely closes "complete" right before "type" starts
+            } // Closes the outer complete block
             else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
