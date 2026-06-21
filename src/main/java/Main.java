@@ -357,6 +357,11 @@ public class Main {
             if (command.equals("exit")) {
                 writeHistoryToHistfile();
                 System.exit(0);
+            } else if (command.equals("declare")) {
+                if (commandArgs.size() >= 3 && commandArgs.get(1).equals("-p")) {
+                    String varName = commandArgs.get(2);
+                    System.err.println("declare: " + varName + ": not found");
+                }
             } else if (command.equals("echo")) {
                 StringBuilder sb = new StringBuilder();
                 for (int i = 1; i < commandArgs.size(); i++) {
