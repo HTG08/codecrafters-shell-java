@@ -108,14 +108,12 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         // --- 3. AUTOCOMPLETE COMPLETER (Commands + Nested Files + Directories) ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Robust Space & Empty Word Handling) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
         Completer completer = (reader1, line, candidates) -> {
             String word = line.word();
-            if (word.isEmpty()) {
-                return;
-            }
 
             // Track double tabs for choices listing
             if (word.equals(lastWord[0])) {
@@ -128,8 +126,8 @@ public class Main {
             java.util.Set<String> matches = new java.util.TreeSet<>();
 
             // Decide strategy: Command Completion vs Filename Completion
-            if (line.words().size() <= 1) {
-                // --- STRATEGY A: COMMAND COMPLETION ---
+            if (line.words().size() <= 1 && !word.isEmpty()) {
+                // --- STRATEGY A: COMMAND COMPLETION (Only if word is not empty) ---
                 List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
                 for (String builtin : builtins) {
                     if (builtin.startsWith(word)) {
@@ -154,7 +152,7 @@ public class Main {
                         }
                     }
                 }
-            } else {
+            } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
                 // --- STRATEGY B: FILENAME & DIRECTORY COMPLETION ---
                 String targetDirPath = currentDirectory;
                 String prefix = word;
@@ -177,7 +175,6 @@ public class Main {
                                 String contextPrefix = word.contains("/") ? word.substring(0, word.lastIndexOf('/') + 1)
                                         : "";
                                 if (file.isDirectory()) {
-                                    // Directories get a trailing slash appended right away
                                     matches.add(contextPrefix + file.getName() + "/");
                                 } else {
                                     matches.add(contextPrefix + file.getName());
@@ -190,12 +187,12 @@ public class Main {
 
             // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
-                reader1.getTerminal().writer().print("\u0007");
-                reader1.getTerminal().writer().flush();
+                if (!word.isEmpty()) { // Only ring bell if they actually typed something invalid
+                    reader1.getTerminal().writer().print("\u0007");
+                    reader1.getTerminal().writer().flush();
+                }
             } else if (matches.size() == 1) {
                 String singleMatch = matches.iterator().next();
-
-                // If it ends with '/' it's a directory -> complete = false (no space)
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
