@@ -518,6 +518,7 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(commandParts);
                     pb.directory(new File(currentDirectory));
 
+                    // Setup Redirections - Inherit terminal descriptor maps explicitly
                     if (stdoutFile != null) {
                         File file = new File(stdoutFile);
                         if (!file.isAbsolute()) {
@@ -543,8 +544,8 @@ public class Main {
                     Process process = pb.start();
 
                     if (isBackgroundJob) {
-                        // Immediately print the job configuration metadata and avoid waiting
                         System.out.println("[" + nextJobNumber + "] " + process.pid());
+                        System.out.flush(); // Ensure metadata flushes instantly
                         nextJobNumber++;
                     } else {
                         process.waitFor();
