@@ -228,7 +228,7 @@ public class Main {
             if (trimmedInput.isEmpty())
                 continue;
 
-            // Track standard terminal execution command lines inside shell history
+            // Track raw instruction inside shell history
             commandHistory.add(input);
 
             executeSingleCommandLine(input);
@@ -368,6 +368,8 @@ public class Main {
                     }
                 }
             } else if (command.equals("history")) {
+                // Iterates and prints command items sequentially with precise 5-space right
+                // alignment
                 for (int i = 0; i < commandHistory.size(); i++) {
                     System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
                 }
