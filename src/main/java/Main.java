@@ -19,6 +19,7 @@ public class Main {
 
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
+    private static final java.util.Map<String, String> shellVariables = new java.util.HashMap<>();
     private static final List<String> commandHistory = new ArrayList<>();
     private static int lastAppendedIndex = 0; // Tracks what has already been written out via history -a
     private static LineReader reader; // Elevated to static so executeSingleCommandLine can interact with history
@@ -360,7 +361,19 @@ public class Main {
             } else if (command.equals("declare")) {
                 if (commandArgs.size() >= 3 && commandArgs.get(1).equals("-p")) {
                     String varName = commandArgs.get(2);
-                    System.err.println("declare: " + varName + ": not found");
+                    if (shellVariables.containsKey(varName)) {
+                        System.out.println("declare -- " + varName + "=\"" + shellVariables.get(varName) + "\"");
+                    } else {
+                        System.err.println("declare: " + varName + ": not found");
+                    }
+                } else if (commandArgs.size() >= 2) {
+                    String assignment = commandArgs.get(1);
+                    if (assignment.contains("=")) {
+                        int eqIdx = assignment.indexOf("=");
+                        String name = assignment.substring(0, eqIdx);
+                        String value = assignment.substring(eqIdx + 1);
+                        shellVariables.put(name, value);
+                    }
                 }
             } else if (command.equals("echo")) {
                 StringBuilder sb = new StringBuilder();
