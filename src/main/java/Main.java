@@ -123,10 +123,31 @@ public class Main {
             List<String> words = line.words();
 
             // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
+            // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
             if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
-                    ProcessBuilder pb = new ProcessBuilder(scriptPath);
+                    // Extract context variables required by the tester specs
+                    String cmdName = words.get(0);
+                    String currentWord = word; // line.word()
+
+                    // Safely compute the preceding word using JLine's token index positions
+                    int currentWordIndex = line.wordIndex();
+                    String previousWord = "";
+                    if (currentWordIndex > 1 && (currentWordIndex - 1) < words.size()) {
+                        previousWord = words.get(currentWordIndex - 1);
+                    } else if (currentWordIndex == 1 && words.size() > 0) {
+                        previousWord = words.get(0);
+                    }
+
+                    // Build process invocation including custom arguments context
+                    List<String> processArgs = new ArrayList<>();
+                    processArgs.add(scriptPath); // Command executable
+                    processArgs.add(cmdName); // argv[1]
+                    processArgs.add(currentWord); // argv[2]
+                    processArgs.add(previousWord); // argv[3]
+
+                    ProcessBuilder pb = new ProcessBuilder(processArgs);
                     pb.directory(new File(currentDirectory));
                     Process process = pb.start();
 
@@ -135,7 +156,9 @@ public class Main {
                         String lineOutput;
                         while ((lineOutput = reader2.readLine()) != null) {
                             lineOutput = lineOutput.trim();
-                            // Ensure the output line matches the prefix the user has already typed
+
+                            // The script might already filter the prefix based on context args,
+                            // but verifying ensures complete safety.
                             if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
                                 matches.add(lineOutput);
                             }
@@ -146,9 +169,6 @@ public class Main {
                     // Fall back if execution fails
                 }
 
-                // CRITICAL FIX: If a custom completer script was registered but returned
-                // no matching candidates, we stop here so it rings the bell instead of
-                // falling back to local file completion.
                 if (matches.isEmpty()) {
                     reader1.getTerminal().writer().print("\u0007");
                     reader1.getTerminal().writer().flush();
