@@ -363,8 +363,7 @@ public class Main {
                 } else {
                     continue;
                 }
-            }
-         } else if (command.equals("type")) {
+            } else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
                 }
