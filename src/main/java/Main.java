@@ -105,8 +105,6 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
-
-        // --- 3. AUTOCOMPLETE COMPLETER ---
         // --- 3. AUTOCOMPLETE COMPLETER ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
@@ -132,13 +130,13 @@ public class Main {
                     pb.directory(new File(currentDirectory));
                     Process process = pb.start();
 
-                    // Read output line-by-line
                     try (java.io.BufferedReader reader2 = new java.io.BufferedReader(
                             new java.io.InputStreamReader(process.getInputStream()))) {
                         String lineOutput;
                         while ((lineOutput = reader2.readLine()) != null) {
                             lineOutput = lineOutput.trim();
-                            if (!lineOutput.isEmpty()) {
+                            // Ensure the output line matches the prefix the user has already typed
+                            if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
                                 matches.add(lineOutput);
                             }
                         }
@@ -146,6 +144,15 @@ public class Main {
                     process.waitFor();
                 } catch (Exception e) {
                     // Fall back if execution fails
+                }
+
+                // CRITICAL FIX: If a custom completer script was registered but returned
+                // no matching candidates, we stop here so it rings the bell instead of
+                // falling back to local file completion.
+                if (matches.isEmpty()) {
+                    reader1.getTerminal().writer().print("\u0007");
+                    reader1.getTerminal().writer().flush();
+                    return;
                 }
             }
 
