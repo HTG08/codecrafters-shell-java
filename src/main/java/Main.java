@@ -185,8 +185,10 @@ public class Main {
             String word = line.word();
             java.util.Set<String> matches = new java.util.TreeSet<>();
             List<String> words = line.words();
+            boolean contextHasCustomCompleter = false;
 
             if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
+                contextHasCustomCompleter = true;
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
                     String cmdName = words.get(0);
@@ -226,7 +228,9 @@ public class Main {
                 }
             }
 
-            if (matches.isEmpty()) {
+            // Only enter default fallbacks if this command DOES NOT have a custom script
+            // handling it
+            if (matches.isEmpty() && !contextHasCustomCompleter) {
                 if (line.words().size() <= 1 && !word.isEmpty()) {
                     List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
                     for (String b : builtins) {
