@@ -107,7 +107,6 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER (Commands + Filenames) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -157,15 +156,35 @@ public class Main {
                     }
                 }
             } else {
-                // --- STRATEGY B: FILENAME COMPLETION ---
-                // Scan the current working directory for matching files
-                File dir = new File(currentDirectory);
+                // --- STRATEGY B: FILENAME COMPLETION (Nested Path Aware) ---
+                String targetDirPath = currentDirectory;
+                String prefix = word;
+
+                // If user included a nested path like "path/to/f"
+                if (word.contains("/")) {
+                    int lastSlashIdx = word.lastIndexOf('/');
+                    String nestedDir = word.substring(0, lastSlashIdx + 1);
+                    prefix = word.substring(lastSlashIdx + 1);
+
+                    // Compute target directory relative to our shell's active directory
+                    File relativeTarget = new File(currentDirectory, nestedDir);
+                    targetDirPath = relativeTarget.getAbsolutePath();
+                }
+
+                File dir = new File(targetDirPath);
                 if (dir.exists() && dir.isDirectory()) {
                     File[] files = dir.listFiles();
                     if (files != null) {
                         for (File file : files) {
-                            if (file.getName().startsWith(word)) {
-                                matches.add(file.getName());
+                            if (file.getName().startsWith(prefix)) {
+                                // Reconstruct the full input token context that JLine needs to replace
+                                if (word.contains("/")) {
+                                    int lastSlashIdx = word.lastIndexOf('/');
+                                    String nestedDir = word.substring(0, lastSlashIdx + 1);
+                                    matches.add(nestedDir + file.getName());
+                                } else {
+                                    matches.add(file.getName());
+                                }
                             }
                         }
                     }
@@ -202,7 +221,6 @@ public class Main {
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                     tabCount[0] = 0;
                 } else {
-                    // Already at LCP -> Bell on 1st tab, Print options on 2nd tab
                     if (tabCount[0] == 1) {
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
@@ -217,7 +235,7 @@ public class Main {
                 }
             }
         };
-        // --- 4. THE CORRECT READER INITIALIZATION ---
+
         LineReader reader = LineReaderBuilder.builder()
                 .completer(completer)
                 .parser(createParser()) // <-- Change this line here!
