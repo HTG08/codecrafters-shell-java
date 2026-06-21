@@ -109,8 +109,6 @@ public class Main {
                 }
             }
 
-            // Fallback to local files/directory completion if no custom script matched or
-            // handled it
             if (isCompletingArguments && matches.isEmpty()) {
                 try {
                     String searchPath = word;
@@ -167,7 +165,8 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                reader1.callWidget(LineReader.BEEP); // Fixed: Safely beep using JLine widget
+                System.err.print("\u0007");
+                System.err.flush();
                 lastWordChecked = "";
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
@@ -181,15 +180,18 @@ public class Main {
                         reader1.callWidget(LineReader.REDRAW_LINE);
                         lastWordChecked = "";
                     } else {
-                        reader1.callWidget(LineReader.BEEP); // Fixed: Safely beep using JLine widget
+                        System.err.print("\u0007");
+                        System.err.flush();
                         lastWordChecked = word;
                     }
                 }
             } else {
                 for (String match : matches) {
-                    // Directories already end with a trailing slash from our lookup step above
                     boolean shouldAppendSpace = !match.endsWith("/");
-                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
+                    // Explicitly pass " " as the suffix (5th param) to force JLine to insert a
+                    // space
+                    String suffixStr = shouldAppendSpace ? " " : null;
+                    candidates.add(new Candidate(match, match, null, null, suffixStr, null, shouldAppendSpace));
                 }
                 lastWordChecked = "";
             }
