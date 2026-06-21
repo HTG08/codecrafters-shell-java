@@ -363,7 +363,8 @@ public class Main {
                 } else {
                     continue;
                 }
-                else if (command.equals("type")) {
+            } // This bracket safely closes "complete" right before "type" starts
+            else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
                 }
