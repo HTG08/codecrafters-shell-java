@@ -257,6 +257,9 @@ public class Main {
 
             executeSingleCommandLine(input);
         }
+
+        // Catch loop breaks (Ctrl+D / EOF)
+        writeHistoryToHistfile();
     }
 
     private static void executeSingleCommandLine(String input) throws Exception {
@@ -351,6 +354,7 @@ public class Main {
             }
 
             if (command.equals("exit")) {
+                writeHistoryToHistfile();
                 System.exit(0);
             } else if (command.equals("echo")) {
                 StringBuilder sb = new StringBuilder();
@@ -665,5 +669,33 @@ public class Main {
                 return file.getAbsolutePath();
         }
         return null;
+    }
+
+    private static void writeHistoryToHistfile() {
+        String histFileEnv = System.getenv("HISTFILE");
+        if (histFileEnv != null && !histFileEnv.trim().isEmpty()) {
+            try {
+                Path histPath = Paths.get(System.getProperty("user.dir")).resolve(histFileEnv).normalize();
+                File parentFile = histPath.toFile().getParentFile();
+                if (parentFile != null) {
+                    parentFile.mkdirs();
+                }
+
+                List<String> newLinesToAppend = new ArrayList<>();
+                for (int i = lastAppendedIndex; i < commandHistory.size(); i++) {
+                    newLinesToAppend.add(commandHistory.get(i));
+                }
+
+                if (!newLinesToAppend.isEmpty()) {
+                    Files.write(
+                            histPath,
+                            newLinesToAppend,
+                            java.nio.file.StandardOpenOption.CREATE,
+                            java.nio.file.StandardOpenOption.APPEND);
+                }
+                lastAppendedIndex = commandHistory.size();
+            } catch (Exception e) {
+            }
+        }
     }
 }
