@@ -245,19 +245,39 @@ public class Main {
                 boolean isFromCustomScript = words.size() > 0 && completionRegistry.containsKey(words.get(0));
 
                 if (isFromCustomScript) {
-                    // For registered script multi-matches, ring the bell on the first tab
-                    if (tabCount[0] == 1) {
-                        reader1.getTerminal().writer().print("\u0007");
-                        reader1.getTerminal().writer().flush();
-                    } else {
-                        // Display candidates alphabetically with two spaces on the second tab
-                        System.out.println();
-                        System.out.println(String.join("  ", matches));
+                    // Calculate Longest Common Prefix (LCP) for custom script responses
+                    String lcp = null;
+                    for (String match : matches) {
+                        if (lcp == null) {
+                            lcp = match;
+                        } else {
+                            int j = 0;
+                            while (j < lcp.length() && j < match.length() && lcp.charAt(j) == match.charAt(j)) {
+                                j++;
+                            }
+                            lcp = lcp.substring(0, j);
+                        }
+                    }
 
-                        // Force JLine to reprint the prompt and original input line cleanly
-                        reader1.callWidget(LineReader.REDRAW_LINE);
-                        reader1.callWidget(LineReader.REDISPLAY);
+                    // If LCP extends beyond what the user typed, complete to it without a space or
+                    // bell
+                    if (lcp != null && lcp.length() > word.length()) {
+                        candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                         tabCount[0] = 0;
+                    } else {
+                        // Otherwise, follow multi-match behavior (Bell on 1st tab, list on subsequent
+                        // tabs)
+                        if (tabCount[0] == 1) {
+                            reader1.getTerminal().writer().print("\u0007");
+                            reader1.getTerminal().writer().flush();
+                        } else {
+                            System.out.println();
+                            System.out.println(String.join("  ", matches));
+
+                            reader1.callWidget(LineReader.REDRAW_LINE);
+                            reader1.callWidget(LineReader.REDISPLAY);
+                            tabCount[0] = 0;
+                        }
                     }
                 } else {
                     // Fallback to your native local files/builtins LCP logic
