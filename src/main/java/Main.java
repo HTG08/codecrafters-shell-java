@@ -56,32 +56,24 @@ public class Main {
                 if (c == '"') {
                     inDoubleQuotes = false;
 
-                else if (inDoubleQuotes) {
+                } else if (c == '\\') {
 
-    if (c == '"') {
-        inDoubleQuotes = false;
+                    if (i + 1 < input.length()) {
 
-    } else if (c == '\\') {
+                        char next = input.charAt(i + 1);
 
-        if (i + 1 < input.length()) {
+                        if (next == '"' || next == '\\' || next == '$') {
+                            current.append(next);
+                            i++;
+                        } else {
+                            current.append('\\');
+                        }
 
-            char next = input.charAt(i + 1);
+                    } else {
+                        current.append('\\');
+                    }
 
-            if (next == '"' || next == '\\' || next == '$' || next == '\n') {
-                current.append(next);
-                i++;
-            } else {
-                current.append('\\');
-            }
-
-        } else {
-            current.append('\\');
-        }
-
-    } else {
-        current.append(c);
-    }
-} else {
+                } else {
                     current.append(c);
                 }
 
