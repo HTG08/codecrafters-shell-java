@@ -2,6 +2,7 @@ import java.io.File;
 import java.io.PrintWriter;
 import java.io.FileWriter;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import org.jline.reader.LineReader;
 import org.jline.reader.LineReaderBuilder;
@@ -27,12 +28,14 @@ public class Main {
         long pid;
         String commandString;
         String status;
+        Process process;
 
-        public Job(int jobNumber, long pid, String commandString, String status) {
+        public Job(int jobNumber, long pid, String commandString, String status, Process process) {
             this.jobNumber = jobNumber;
             this.pid = pid;
             this.commandString = commandString;
             this.status = status;
+            this.process = process;
         }
     }
 
@@ -430,20 +433,37 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // --- STRATEGY E: DYNAMIC MARKER EVALUATION FOR MULTIPLE JOBS ---
+                // --- STRATEGY REAP: HARVEST COMPLETED JOBS AND SHOW TRANSITIONS ---
                 int totalJobs = backgroundJobs.size();
                 for (int i = 0; i < totalJobs; i++) {
                     Job job = backgroundJobs.get(i);
-                    String marker = " ";
 
+                    // Poll if process exited natively
+                    if (job.status.equals("Running") && !job.process.isAlive()) {
+                        job.status = "Done";
+                        // Done entries should drop the trailing " &" marker token
+                        if (job.commandString.endsWith(" &")) {
+                            job.commandString = job.commandString.substring(0, job.commandString.length() - 2);
+                        }
+                    }
+
+                    String marker = " ";
                     if (i == totalJobs - 1) {
-                        marker = "+"; // Most recently added
+                        marker = "+";
                     } else if (i == totalJobs - 2) {
-                        marker = "-"; // Second most recently added
+                        marker = "-";
                     }
 
                     String statusPadded = String.format("%-24s", job.status);
                     System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusPadded + job.commandString);
+                }
+
+                // Evict Done records dynamically from tracking matrix
+                Iterator<Job> iterator = backgroundJobs.iterator();
+                while (iterator.hasNext()) {
+                    if (iterator.next().status.equals("Done")) {
+                        iterator.remove();
+                    }
                 }
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
@@ -576,7 +596,7 @@ public class Main {
                         System.out.flush();
 
                         String commandStr = String.join(" ", commandParts) + " &";
-                        backgroundJobs.add(new Job(nextJobNumber, process.pid(), commandStr, "Running"));
+                        backgroundJobs.add(new Job(nextJobNumber, process.pid(), commandStr, "Running", process));
 
                         nextJobNumber++;
                     } else {
