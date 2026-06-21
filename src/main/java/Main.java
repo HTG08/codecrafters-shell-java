@@ -107,8 +107,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER (Commands + Nested Files + Directories) ---
-        // --- 3. AUTOCOMPLETE COMPLETER (Robust Space & Empty Word Handling) ---
+        // --- 3. AUTOCOMPLETE COMPLETER (LCP Aware for Files, Dirs, & Commands) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -127,7 +126,7 @@ public class Main {
 
             // Decide strategy: Command Completion vs Filename Completion
             if (line.words().size() <= 1 && !word.isEmpty()) {
-                // --- STRATEGY A: COMMAND COMPLETION (Only if word is not empty) ---
+                // --- STRATEGY A: COMMAND COMPLETION ---
                 List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
                 for (String builtin : builtins) {
                     if (builtin.startsWith(word)) {
@@ -175,6 +174,7 @@ public class Main {
                                 String contextPrefix = word.contains("/") ? word.substring(0, word.lastIndexOf('/') + 1)
                                         : "";
                                 if (file.isDirectory()) {
+                                    // Directories get a trailing slash appended right away
                                     matches.add(contextPrefix + file.getName() + "/");
                                 } else {
                                     matches.add(contextPrefix + file.getName());
@@ -186,24 +186,26 @@ public class Main {
             }
 
             // --- Determine Autocomplete Action ---
-            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
-                // Unconditionally ring the bell character when no matches exist
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
+                // Scenario 1: Exactly one match remains -> Add trailing character
                 String singleMatch = matches.iterator().next();
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                // Scenario 3: Multiple options share this prefix
+                // Scenario 2: Multiple options share a common prefix!
+                // Compute the LCP on raw strings (stripping any trailing slash for accurate
+                // prefix matching)
                 String lcp = null;
                 for (String match : matches) {
+                    String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
                     if (lcp == null) {
-                        lcp = match;
+                        lcp = rawMatch;
                     } else {
                         int j = 0;
-                        while (j < lcp.length() && j < match.length() && lcp.charAt(j) == match.charAt(j)) {
+                        while (j < lcp.length() && j < rawMatch.length() && lcp.charAt(j) == rawMatch.charAt(j)) {
                             j++;
                         }
                         lcp = lcp.substring(0, j);
@@ -211,15 +213,33 @@ public class Main {
                 }
 
                 if (lcp != null && lcp.length() > word.length()) {
+                    // Expand string up to the common prefix WITHOUT a trailing space or slash
+                    // (complete = false)
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                     tabCount[0] = 0;
                 } else {
+                    // Already at the limit of the LCP string
                     if (tabCount[0] == 1) {
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
                     } else {
+                        // Show all matching alternatives alphabetically (basenames only)
+                        java.util.Set<String> displayNames = new java.util.TreeSet<>();
+                        for (String m : matches) {
+                            if (m.contains("/")) {
+                                String cleanName = m.substring(m.lastIndexOf('/') + 1);
+                                if (cleanName.isEmpty()) {
+                                    String trimmed = m.substring(0, m.length() - 1);
+                                    cleanName = trimmed.substring(trimmed.lastIndexOf('/') + 1) + "/";
+                                }
+                                displayNames.add(cleanName);
+                            } else {
+                                displayNames.add(m);
+                            }
+                        }
+
                         System.out.println();
-                        System.out.println(String.join("  ", matches));
+                        System.out.println(String.join("  ", displayNames));
 
                         reader1.callWidget(LineReader.REDRAW_LINE);
                         reader1.callWidget(LineReader.REDISPLAY);
