@@ -380,7 +380,8 @@ public class Main {
                             if (file.exists() && file.isFile()) {
                                 List<String> lines = Files.readAllLines(finalPath);
 
-                                // Standard clean append order matching the screenshot concept:
+                                // Sequentially append read lines to command history tracking arrays.
+                                // Ensures 'history -r' remains active entry 1, matching standard shell order.
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
                                         commandHistory.add(line);
