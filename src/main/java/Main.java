@@ -349,9 +349,15 @@ public class Main {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
                 }
-            }
-
-            else if (command.equals("type")) {
+            } else if (command.equals("complete")) {
+                if (parts.size() >= 3 && parts.get(1).equals("-p")) {
+                    String targetCommand = parts.get(2);
+                    System.out.println("complete: " + targetCommand + ": no completion specification");
+                } else {
+                    // Fallback for a plain "complete" call or unsupported flags
+                    continue;
+                }
+            } else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
                 }
