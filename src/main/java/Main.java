@@ -107,24 +107,27 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER WITH TRAILING SPACES ---
-        // --- 3. AUTOCOMPLETE COMPLETER (Let JLine handle the trailing space
-        // automatically) ---
-        // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
-        // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
-        // --- 3. AUTOCOMPLETE COMPLETER (Builtins + PATH Executables) ---
-        // --- 3. AUTOCOMPLETE COMPLETER (Handling Multiple Unique Matches
-        // Alphabetically) ---
+        final String[] lastWord = { "" };
+        final int[] tabCount = { 0 };
+
         Completer completer = (reader1, line, candidates) -> {
             if (line.words().size() > 1) {
                 return;
             }
 
             String word = line.word();
-            if (word.isEmpty())
+            if (word.isEmpty()) {
                 return;
+            }
 
-            // Use a TreeSet to ensure distinct names and strict alphabetical order
+            // --- Track TAB count for the exact same input prefix ---
+            if (word.equals(lastWord[0])) {
+                tabCount[0]++;
+            } else {
+                lastWord[0] = word;
+                tabCount[0] = 1;
+            }
+
             java.util.Set<String> matches = new java.util.TreeSet<>();
 
             // 1. Check Builtins
@@ -154,15 +157,30 @@ public class Main {
                 }
             }
 
-            // Populate JLine candidates from our sorted unique set
-            for (String match : matches) {
-                candidates.add(new Candidate(match, match, null, null, null, null, true));
-            }
-
-            // 3. Ring bell if absolutely nothing matches
-            if (candidates.isEmpty()) {
+            // --- Determine Autocomplete Action ---
+            if (matches.isEmpty()) {
+                // Scenario A: No matches at all -> Ring bell
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
+            } else if (matches.size() == 1) {
+                // Scenario B: Exactly one match -> Pass directly to JLine candidates list
+                String singleMatch = matches.iterator().next();
+                candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, true));
+            } else {
+                // Scenario C: Multiple options share this prefix!
+                if (tabCount[0] == 1) {
+                    // First Tab: Ring the bell and leave line empty
+                    reader1.getTerminal().writer().print("\u0007");
+                    reader1.getTerminal().writer().flush();
+                } else {
+                    // Second Tab: Print options on a clean line and redraw the prompt
+                    System.out.println();
+                    System.out.println(String.join("  ", matches));
+
+                    reader1.callWidget(LineReader.REDRAW_LINE);
+                    reader1.callWidget(LineReader.REDISPLAY);
+                    tabCount[0] = 0; // Reset tracking count
+                }
             }
         };
 
