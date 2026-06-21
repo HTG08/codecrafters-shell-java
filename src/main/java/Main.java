@@ -107,6 +107,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
 
         // --- 3. AUTOCOMPLETE COMPLETER ---
+        // --- 3. AUTOCOMPLETE COMPLETER ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -121,59 +122,89 @@ public class Main {
             }
 
             java.util.Set<String> matches = new java.util.TreeSet<>();
+            List<String> words = line.words();
 
-            if (line.words().size() <= 1 && !word.isEmpty()) {
-                // STRATEGY A: COMMAND COMPLETION
-                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
-                for (String builtin : builtins) {
-                    if (builtin.startsWith(word)) {
-                        matches.add(builtin);
+            // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
+            if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
+                String scriptPath = completionRegistry.get(words.get(0));
+                try {
+                    ProcessBuilder pb = new ProcessBuilder(scriptPath);
+                    pb.directory(new File(currentDirectory));
+                    Process process = pb.start();
+
+                    // Read output line-by-line
+                    try (java.io.BufferedReader reader2 = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(process.getInputStream()))) {
+                        String lineOutput;
+                        while ((lineOutput = reader2.readLine()) != null) {
+                            lineOutput = lineOutput.trim();
+                            if (!lineOutput.isEmpty()) {
+                                matches.add(lineOutput);
+                            }
+                        }
                     }
+                    process.waitFor();
+                } catch (Exception e) {
+                    // Fall back if execution fails
                 }
+            }
 
-                String pathEnv = System.getenv("PATH");
-                if (pathEnv != null) {
-                    String[] paths = pathEnv.split(File.pathSeparator);
-                    for (String dirPath : paths) {
-                        File dir = new File(dirPath);
-                        if (dir.exists() && dir.isDirectory()) {
-                            File[] files = dir.listFiles();
-                            if (files != null) {
-                                for (File file : files) {
-                                    if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
-                                        matches.add(file.getName());
+            // Fall back to builtins/files if no custom script matches were populated
+            if (matches.isEmpty()) {
+                if (line.words().size() <= 1 && !word.isEmpty()) {
+                    // STRATEGY A: COMMAND COMPLETION
+                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
+                    for (String builtin : builtins) {
+                        if (builtin.startsWith(word)) {
+                            matches.add(builtin);
+                        }
+                    }
+
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        String[] paths = pathEnv.split(File.pathSeparator);
+                        for (String dirPath : paths) {
+                            File dir = new File(dirPath);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File file : files) {
+                                        if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
+                                            matches.add(file.getName());
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
-            } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                // STRATEGY B: FILENAME & DIRECTORY COMPLETION
-                String targetDirPath = currentDirectory;
-                String prefix = word;
+                } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
+                    // STRATEGY B: FILENAME & DIRECTORY COMPLETION
+                    String targetDirPath = currentDirectory;
+                    String prefix = word;
 
-                if (word.contains("/")) {
-                    int lastSlashIdx = word.lastIndexOf('/');
-                    String nestedDir = word.substring(0, lastSlashIdx + 1);
-                    prefix = word.substring(lastSlashIdx + 1);
+                    if (word.contains("/")) {
+                        int lastSlashIdx = word.lastIndexOf('/');
+                        String nestedDir = word.substring(0, lastSlashIdx + 1);
+                        prefix = word.substring(lastSlashIdx + 1);
 
-                    File relativeTarget = new File(currentDirectory, nestedDir);
-                    targetDirPath = relativeTarget.getAbsolutePath();
-                }
+                        File relativeTarget = new File(currentDirectory, nestedDir);
+                        targetDirPath = relativeTarget.getAbsolutePath();
+                    }
 
-                File dir = new File(targetDirPath);
-                if (dir.exists() && dir.isDirectory()) {
-                    File[] files = dir.listFiles();
-                    if (files != null) {
-                        for (File file : files) {
-                            if (file.getName().startsWith(prefix)) {
-                                String contextPrefix = word.contains("/") ? word.substring(0, word.lastIndexOf('/') + 1)
-                                        : "";
-                                if (file.isDirectory()) {
-                                    matches.add(contextPrefix + file.getName() + "/");
-                                } else {
-                                    matches.add(contextPrefix + file.getName());
+                    File dir = new File(targetDirPath);
+                    if (dir.exists() && dir.isDirectory()) {
+                        File[] files = dir.listFiles();
+                        if (files != null) {
+                            for (File file : files) {
+                                if (file.getName().startsWith(prefix)) {
+                                    String contextPrefix = word.contains("/")
+                                            ? word.substring(0, word.lastIndexOf('/') + 1)
+                                            : "";
+                                    if (file.isDirectory()) {
+                                        matches.add(contextPrefix + file.getName() + "/");
+                                    } else {
+                                        matches.add(contextPrefix + file.getName());
+                                    }
                                 }
                             }
                         }
@@ -181,6 +212,7 @@ public class Main {
                 }
             }
 
+            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
