@@ -19,6 +19,7 @@ public class Main {
 
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
+    private static final List<String> commandHistory = new ArrayList<>();
 
     private static String lastWordChecked = null;
 
@@ -142,7 +143,7 @@ public class Main {
             }
 
             if (isCompletingCommand) {
-                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
+                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs", "history");
                 for (String b : builtins) {
                     if (b.startsWith(word))
                         matches.add(b);
@@ -223,9 +224,12 @@ public class Main {
                 break;
             }
 
-            input = input.trim();
-            if (input.isEmpty())
+            String trimmedInput = input.trim();
+            if (trimmedInput.isEmpty())
                 continue;
+
+            // Track standard terminal execution command lines inside shell history
+            commandHistory.add(input);
 
             executeSingleCommandLine(input);
         }
@@ -335,7 +339,8 @@ public class Main {
             } else if (command.equals("type")) {
                 if (commandArgs.size() > 1) {
                     String targetCommand = commandArgs.get(1);
-                    if (List.of("echo", "exit", "type", "pwd", "cd", "jobs", "complete").contains(targetCommand)) {
+                    if (List.of("echo", "exit", "type", "pwd", "cd", "jobs", "complete", "history")
+                            .contains(targetCommand)) {
                         System.out.println(targetCommand + " is a shell builtin");
                     } else {
                         String pathToFile = getPathToCommand(targetCommand);
@@ -361,6 +366,10 @@ public class Main {
                     } else {
                         System.out.println("cd: " + targetPathStr + ": No such file or directory");
                     }
+                }
+            } else if (command.equals("history")) {
+                for (int i = 0; i < commandHistory.size(); i++) {
+                    System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
                 }
             } else if (command.equals("jobs")) {
                 List<BackgroundJob> doneInJobs = new ArrayList<>();
@@ -455,8 +464,6 @@ public class Main {
             builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
             builders.get(builders.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
 
-            // Loop through all builders to inherit stderr for standard terminal output
-            // stream mapping
             for (int i = 0; i < builders.size(); i++) {
                 builders.get(i).redirectError(ProcessBuilder.Redirect.INHERIT);
             }
@@ -471,7 +478,7 @@ public class Main {
     private static ProcessBuilder createPipelineProcessBuilder(List<String> cmdArgs) {
         String baseCmd = cmdArgs.get(0);
         List<String> finalExecutionList = new ArrayList<>();
-        if (List.of("echo", "type", "pwd", "cd", "jobs").contains(baseCmd)) {
+        if (List.of("echo", "type", "pwd", "cd", "jobs", "history").contains(baseCmd)) {
             finalExecutionList.add("./your_program.sh");
             finalExecutionList.add("-c");
             finalExecutionList.add(String.join(" ", cmdArgs));
