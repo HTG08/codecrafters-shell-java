@@ -123,15 +123,12 @@ public class Main {
             List<String> words = line.words();
 
             // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
-            // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
             if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
-                    // Extract context variables required by the tester specs
                     String cmdName = words.get(0);
                     String currentWord = word; // line.word()
 
-                    // Safely compute the preceding word using JLine's token index positions
                     int currentWordIndex = line.wordIndex();
                     String previousWord = "";
                     if (currentWordIndex > 1 && (currentWordIndex - 1) < words.size()) {
@@ -140,15 +137,20 @@ public class Main {
                         previousWord = words.get(0);
                     }
 
-                    // Build process invocation including custom arguments context
                     List<String> processArgs = new ArrayList<>();
-                    processArgs.add(scriptPath); // Command executable
-                    processArgs.add(cmdName); // argv[1]
-                    processArgs.add(currentWord); // argv[2]
-                    processArgs.add(previousWord); // argv[3]
+                    processArgs.add(scriptPath);
+                    processArgs.add(cmdName);
+                    processArgs.add(currentWord);
+                    processArgs.add(previousWord);
 
                     ProcessBuilder pb = new ProcessBuilder(processArgs);
                     pb.directory(new File(currentDirectory));
+
+                    // --- INJECT IN-MEMORY COMPLETION ENVIRONMENT VARIABLES ---
+                    java.util.Map<String, String> env = pb.environment();
+                    env.put("COMP_LINE", line.line());
+                    env.put("COMP_POINT", String.valueOf(line.cursor()));
+
                     Process process = pb.start();
 
                     try (java.io.BufferedReader reader2 = new java.io.BufferedReader(
@@ -156,9 +158,6 @@ public class Main {
                         String lineOutput;
                         while ((lineOutput = reader2.readLine()) != null) {
                             lineOutput = lineOutput.trim();
-
-                            // The script might already filter the prefix based on context args,
-                            // but verifying ensures complete safety.
                             if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
                                 matches.add(lineOutput);
                             }
