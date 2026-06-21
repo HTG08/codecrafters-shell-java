@@ -426,6 +426,15 @@ public class Main {
                 "complete").contains(cmd);
     }
 
+    private static boolean pipelineContainsBuiltin(List<List<String>> commands) {
+        for (List<String> cmd : commands) {
+            if (!cmd.isEmpty() && isBuiltin(cmd.get(0))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String executeBuiltinCapture(List<String> args) {
         if (args.isEmpty()) {
             return "";
@@ -504,6 +513,32 @@ public class Main {
         return baos.toString();
     }
 
+    private static void runNativePipeline(List<List<String>> commands)
+            throws Exception {
+
+        List<ProcessBuilder> builders = new ArrayList<>();
+
+        for (List<String> cmd : commands) {
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(new File(System.getProperty("user.dir")));
+
+            builders.add(pb);
+        }
+
+        builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+        builders.get(builders.size() - 1)
+                .redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+        builders.get(builders.size() - 1)
+                .redirectError(ProcessBuilder.Redirect.INHERIT);
+
+        List<Process> processes = ProcessBuilder.startPipeline(builders);
+
+        processes.get(processes.size() - 1).waitFor();
+    }
+
     private static void handlePipeline(List<String> parts) {
 
         List<List<String>> commands = new ArrayList<>();
@@ -525,6 +560,10 @@ public class Main {
 
         try {
 
+            if (!pipelineContainsBuiltin(commands)) {
+                runNativePipeline(commands);
+                return;
+            }
             String pipeInput = "";
 
             for (int i = 0; i < commands.size(); i++) {
