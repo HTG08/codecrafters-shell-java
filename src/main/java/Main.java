@@ -481,11 +481,13 @@ public class Main {
                 List<BackgroundJob> doneInJobs = new ArrayList<>();
                 for (int i = 0; i < activeJobs.size(); i++) {
                     BackgroundJob job = activeJobs.get(i);
-                    String statusStr = job.process.isAlive() ? "Running" : "Done";
+
+                    boolean alive = job.process.isAlive();
+                    String statusStr = alive ? "Running" : "Done";
                     String paddedStatus = String.format("%-24s", statusStr);
                     char statusChar = (i == activeJobs.size() - 1) ? '+' : ((i == activeJobs.size() - 2) ? '-' : ' ');
 
-                    if (statusStr.equals("Done")) {
+                    if (!alive) {
                         System.out.println("[" + job.id + "]" + statusChar + "  " + paddedStatus + job.fullCommand);
                         doneInJobs.add(job);
                     } else {
