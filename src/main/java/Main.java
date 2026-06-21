@@ -137,51 +137,146 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (inSingleQuotes) {
-                if (c == '\'')
-                    inSingleQuotes = false;
-                else
-                    current.append(c);
+                if (c == '\'') inSingleQuotes = false;
+                else current.append(c);
             } else if (inDoubleQuotes) {
                 if (c == '\\') {
                     if (i + 1 < input.length()) {
                         char next = input.charAt(i + 1);
                         if (next == '"' || next == '\\' || next == '$') {
-                            current.append(next);
-                            i++;
-                        } else
-                            current.append('\\');
-                    } else
-                        current.append('\\');
-                } else if (c == '"')
-                    inDoubleQuotes = false;
-                else
-                    current.append(c);
+                            current.append(next); i++;
+                        } else current.append('\\');
+                    } else current.append('\\');
+                } else if (c == '"'] inDoubleQuotes = false;
+                else current.append(c);
             } else {
                 if (c == '\\') {
                     if (i + 1 < input.length()) {
-                        current.append(input.charAt(i + 1));
-                        i++;
+                        current.append(input.charAt(i + 1)); i++;
                     }
-                } else if (c == '\'')
-                    inSingleQuotes = true;
-                else if (c == '"')
-                    inDoubleQuotes = true;
+                } else if (c == '\'') inSingleQuotes = true;
+                else if (c == '"') inDoubleQuotes = true;
                 else if (Character.isWhitespace(c)) {
                     if (current.length() > 0) {
-                        args.add(current.toString());
-                        current.setLength(0);
+                        args.add(current.toString()); current.setLength(0);
                     }
-                } else
-                    current.append(c);
+                } else current.append(c);
             }
         }
-        if (current.length() > 0)
-            args.add(current.toString());
+        if (current.length() > 0) args.add(current.toString());
         return args;
     }
 
     public static void main(String[] args) throws Exception {
+        Completer completer = (reader1, line, candidates) -> {
+            String word = line.word();
+            java.util.Set<String> matches = new java.util.TreeSet<>();
+            List<String> words = line.words();
+
+            // --- 1. GENERATE ALL APPLICABLE MATCHES ---
+            if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
+                String scriptPath = completionRegistry.get(words.get(0));
+                try {
+                    String cmdName = words.get(0);
+                    String currentWord = word;
+                    int currentWordIndex = line.wordIndex();
+                    String previousWord = "";
+                    if (currentWordIndex > 1 && (currentWordIndex - 1) < words.size()) {
+                        previousWord = words.get(currentWordIndex - 1);
+                    } else if (currentWordIndex == 1 && words.size() > 0) {
+                        previousWord = words.get(0);
+                    }
+
+                    List<String> processArgs = new ArrayList<>();
+                    processArgs.add(scriptPath);
+                    processArgs.add(cmdName);
+                    processArgs.add(currentWord);
+                    processArgs.add(previousWord);
+
+                    ProcessBuilder pb = new ProcessBuilder(processArgs).directory(new File(currentDirectory));
+                    java.util.Map<String, String> env = pb.environment();
+                    env.put("COMP_LINE", line.line());
+                    env.put("COMP_POINT", String.valueOf(line.cursor()));
+
+                    Process process = pb.start();
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(process.getInputStream()))) {
+                        String lineOutput;
+                        while ((lineOutput = r.readLine()) != null) {
+                            lineOutput = lineOutput.trim();
+                            if (!lineOutput.isEmpty() && lineOutput.startsWith(word)) {
+                                matches.add(lineOutput);
+                            }
+                        }
+                    }
+                    process.waitFor();
+                } catch (Exception e) {
+                }
+            }
+
+            if (matches.isEmpty()) {
+                if (line.words().size() <= 1 && !word.isEmpty()) {
+                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
+                    for (String b : builtins) {
+                        if (b.startsWith(word))
+                            matches.add(b);
+                    }
+                    String pathEnv = System.getenv("PATH");
+                    if (pathEnv != null) {
+                        for (String dirPath : pathEnv.split(File.pathSeparator)) {
+                            File dir = new File(dirPath);
+                            if (dir.exists() && dir.isDirectory()) {
+                                File[] files = dir.listFiles();
+                                if (files != null) {
+                                    for (File f : files) {
+                                        if (f.isFile() && f.canExecute() && f.getName().startsWith(word)) {
+                                            matches.add(f.getName());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
+                    String targetDirPath = currentDirectory;
+                    String prefix = word;
+                    if (word.contains("/")) {
+                        int lastSlashIdx = word.lastIndexOf('/');
+                        String nestedDir = word.substring(0, lastSlashIdx + 1);
+                        prefix = word.substring(lastSlashIdx + 1);
+                        targetDirPath = new File(currentDirectory, nestedDir).getAbsolutePath();
+                    }
+                    File dir = new File(targetDirPath);
+                    if (dir.exists() && dir.isDirectory()) {
+                        File[] files = dir.listFiles();
+                        if (files != null) {
+                            for (File f : files) {
+                                if (f.getName().startsWith(prefix)) {
+                                    String contextPrefix = word.contains("/")
+                                            ? word.substring(0, word.lastIndexOf('/') + 1)
+                                            : "";
+                                    matches.add(contextPrefix + f.getName() + (f.isDirectory() ? "/" : ""));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- 2. DELEGATE LCP AND MULTI-MATCH HANDLING TO JLINE NATIVELY ---
+            if (matches.isEmpty()) {
+                reader1.getTerminal().writer().print("\u0007");
+                reader1.getTerminal().writer().flush();
+            } else {
+                for (String match : matches) {
+                    boolean shouldAppendSpace = !match.endsWith("/");
+                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
+                }
+            }
+        };
+
         LineReader reader = LineReaderBuilder.builder()
+                .completer(completer)
                 .parser(createParser())
                 .option(Option.AUTO_MENU, false)
                 .build();
@@ -244,7 +339,6 @@ public class Main {
                     List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
                     List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
 
-                    // --- SCENARIO A: MIXED BUILTIN & EXTERNAL PIPELINES ---
                     if (isBuiltin(leftParts.get(0)) || isBuiltin(rightParts.get(0))) {
                         byte[] pipelineBuffer;
                         if (isBuiltin(leftParts.get(0))) {
@@ -313,8 +407,6 @@ public class Main {
                             }
                         }
                     } else {
-                        // --- SCENARIO B: PURELY EXTERNAL ASYNCHRONOUS LIVE PIPELINE (Fixes tail -f)
-                        // ---
                         String leftExec = findExecutable(leftParts.get(0));
                         String rightExec = findExecutable(rightParts.get(0));
 
@@ -375,7 +467,6 @@ public class Main {
                         }
                     }
                 } else {
-                    // --- STANDARD NON-PIPELINED SECTOR ---
                     if (isBuiltin(command)) {
                         executeBuiltin(parts, System.out);
                     } else {
