@@ -167,8 +167,7 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                System.err.print("\u0007");
-                System.err.flush();
+                reader1.callWidget(LineReader.BEEP); // Fixed: Safely beep using JLine widget
                 lastWordChecked = "";
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
@@ -182,8 +181,7 @@ public class Main {
                         reader1.callWidget(LineReader.REDRAW_LINE);
                         lastWordChecked = "";
                     } else {
-                        System.err.print("\u0007");
-                        System.err.flush();
+                        reader1.callWidget(LineReader.BEEP); // Fixed: Safely beep using JLine widget
                         lastWordChecked = word;
                     }
                 }
@@ -221,7 +219,7 @@ public class Main {
 
             String input;
             try {
-                input = reader.readLine("$");
+                input = reader.readLine("$ ");
             } catch (Exception e) {
                 break;
             }
