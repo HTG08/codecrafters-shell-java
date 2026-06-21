@@ -20,6 +20,7 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
     private static final List<String> commandHistory = new ArrayList<>();
+    private static LineReader reader; // Elevated to static so executeSingleCommandLine can interact with history
 
     private static String lastWordChecked = null;
 
@@ -198,7 +199,7 @@ public class Main {
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
         parser.setEscapeChars(new char[0]);
 
-        LineReader reader = LineReaderBuilder.builder()
+        reader = LineReaderBuilder.builder()
                 .completer(completer)
                 .parser(parser)
                 .option(Option.AUTO_MENU, false)
@@ -369,7 +370,6 @@ public class Main {
                 }
             } else if (command.equals("history")) {
                 if (commandArgs.size() > 1 && commandArgs.get(1).equals("-r")) {
-                    // Read history from file instead of showing it
                     if (commandArgs.size() > 2) {
                         String filePath = commandArgs.get(2);
                         try {
@@ -378,18 +378,22 @@ public class Main {
                                 List<String> lines = Files.readAllLines(Paths.get(filePath));
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
-                                        // Insert historical items into both storage and JLine UI widget
-                                        commandHistory.add(commandHistory.size() - 1, line);
-                                        reader.getHistory().add(line);
+                                        // Insert historical items into both storage tracking structures
+                                        if (!commandHistory.isEmpty()) {
+                                            commandHistory.add(commandHistory.size() - 1, line);
+                                        } else {
+                                            commandHistory.add(line);
+                                        }
+                                        if (reader != null) {
+                                            reader.getHistory().add(line);
+                                        }
                                     }
                                 }
                             }
                         } catch (Exception e) {
-                            // Silently fail or log if the file isn't readable
                         }
                     }
                 } else {
-                    // Default behavior: show the history list
                     int startIdx = 0;
                     if (commandArgs.size() > 1) {
                         try {
@@ -401,7 +405,8 @@ public class Main {
                     for (int i = startIdx; i < commandHistory.size(); i++) {
                         System.out.printf("%5d  %s%n", (i + 1), commandHistory.get(i));
                     }
-                }else if (command.equals("jobs")) {
+                }
+            } else if (command.equals("jobs")) {
                 List<BackgroundJob> doneInJobs = new ArrayList<>();
                 for (int i = 0; i < activeJobs.size(); i++) {
                     BackgroundJob job = activeJobs.get(i);
