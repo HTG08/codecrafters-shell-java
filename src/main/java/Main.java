@@ -379,9 +379,6 @@ public class Main {
 
                             if (file.exists() && file.isFile()) {
                                 List<String> lines = Files.readAllLines(finalPath);
-
-                                // Sequentially append read lines to command history tracking arrays.
-                                // Ensures 'history -r' remains active entry 1, matching standard shell order.
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
                                         commandHistory.add(line);
@@ -391,6 +388,22 @@ public class Main {
                                     }
                                 }
                             }
+                        } catch (Exception e) {
+                        }
+                    }
+                } else if (commandArgs.size() > 1 && commandArgs.get(1).equals("-w")) {
+                    if (commandArgs.size() > 2) {
+                        String filePath = commandArgs.get(2);
+                        try {
+                            Path workingDir = Paths.get(System.getProperty("user.dir"));
+                            Path finalPath = workingDir.resolve(filePath).normalize();
+
+                            File parentFile = finalPath.toFile().getParentFile();
+                            if (parentFile != null) {
+                                parentFile.mkdirs();
+                            }
+
+                            Files.write(finalPath, commandHistory);
                         } catch (Exception e) {
                         }
                     }
