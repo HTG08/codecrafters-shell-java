@@ -272,8 +272,8 @@ public class Main {
         // Perform complex $VAR and ${VAR} Parameter Expansion across all tokens
         java.util.regex.Pattern varPattern = java.util.regex.Pattern
                 .compile("\\$\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}|\\$([a-zA-Z_][a-zA-Z0-9_]*)");
-        for (int i = 0; i < parts.size(); i++) {
-            String part = parts.get(i);
+        List<String> expandedParts = new ArrayList<>();
+        for (String part : parts) {
             java.util.regex.Matcher matcher = varPattern.matcher(part);
             StringBuilder sb = new StringBuilder();
             while (matcher.find()) {
@@ -282,8 +282,16 @@ public class Main {
                 matcher.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(expandedValue));
             }
             matcher.appendTail(sb);
-            parts.set(i, sb.toString());
+
+            String expandedToken = sb.toString();
+            if (!expandedToken.isEmpty()) {
+                expandedParts.add(expandedToken);
+            }
         }
+        parts = expandedParts;
+
+        if (parts.isEmpty())
+            return;
 
         boolean isBackgroundJob = false;
         if (parts.get(parts.size() - 1).equals("&")) {
