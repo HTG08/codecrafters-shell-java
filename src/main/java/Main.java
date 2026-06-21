@@ -20,7 +20,9 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
-    private static String lastWordChecked = "";
+    // Fix: Initialize to null so it doesn't match an empty string on the first Tab
+    // press
+    private static String lastWordChecked = null;
 
     private static class BackgroundJob {
         int id;
@@ -109,6 +111,7 @@ public class Main {
                 }
             }
 
+            // Fallback to local files/directory completion
             if (isCompletingArguments && matches.isEmpty()) {
                 try {
                     String searchPath = word;
@@ -165,35 +168,31 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                System.err.print("\u0007");
-                System.err.flush();
-                lastWordChecked = "";
+                reader1.callWidget(LineReader.BEEP);
+                lastWordChecked = null;
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
                 if (lcp.length() > word.length()) {
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    lastWordChecked = "";
+                    lastWordChecked = null;
                 } else {
-                    if (lastWordChecked.equals(word)) {
+                    // Fix: Properly compare using safe null checks for proper dual-tab triggering
+                    if (lastWordChecked != null && lastWordChecked.equals(word)) {
                         System.out.println();
                         System.out.println(String.join("  ", matches));
                         reader1.callWidget(LineReader.REDRAW_LINE);
-                        lastWordChecked = "";
+                        lastWordChecked = null;
                     } else {
-                        System.err.print("\u0007");
-                        System.err.flush();
+                        reader1.callWidget(LineReader.BEEP);
                         lastWordChecked = word;
                     }
                 }
             } else {
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
-                    // Explicitly pass " " as the suffix (5th param) to force JLine to insert a
-                    // space
-                    String suffixStr = shouldAppendSpace ? " " : null;
-                    candidates.add(new Candidate(match, match, null, null, suffixStr, null, shouldAppendSpace));
+                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
                 }
-                lastWordChecked = "";
+                lastWordChecked = null;
             }
         };
 
@@ -468,6 +467,8 @@ public class Main {
     private static ProcessBuilder createPipelineProcessBuilder(List<String> cmdArgs) {
         String baseCmd = cmdArgs.get(0);
         List<String> finalExecutionList = new ArrayList<>();
+        // This structural routing correctly catches builtins inside pipelines and
+        // forwards them to -c flag execution
         if (List.of("echo", "type", "pwd", "cd", "jobs").contains(baseCmd)) {
             finalExecutionList.add("./your_program.sh");
             finalExecutionList.add("-c");
