@@ -137,33 +137,46 @@ public class Main {
         for (int i = 0; i < input.length(); i++) {
             char c = input.charAt(i);
             if (inSingleQuotes) {
-                if (c == '\'') inSingleQuotes = false;
-                else current.append(c);
+                if (c == '\'')
+                    inSingleQuotes = false;
+                else
+                    current.append(c);
             } else if (inDoubleQuotes) {
                 if (c == '\\') {
                     if (i + 1 < input.length()) {
                         char next = input.charAt(i + 1);
                         if (next == '"' || next == '\\' || next == '$') {
-                            current.append(next); i++;
-                        } else current.append('\\');
-                    } else current.append('\\');
-                } else if (c == '"'] inDoubleQuotes = false;
-                else current.append(c);
+                            current.append(next);
+                            i++;
+                        } else
+                            current.append('\\');
+                    } else
+                        current.append('\\');
+                } else if (c == '"')
+                    inDoubleQuotes = false;
+                else
+                    current.append(c);
             } else {
                 if (c == '\\') {
                     if (i + 1 < input.length()) {
-                        current.append(input.charAt(i + 1)); i++;
+                        current.append(input.charAt(i + 1));
+                        i++;
                     }
-                } else if (c == '\'') inSingleQuotes = true;
-                else if (c == '"') inDoubleQuotes = true;
+                } else if (c == '\'')
+                    inSingleQuotes = true;
+                else if (c == '"')
+                    inDoubleQuotes = true;
                 else if (Character.isWhitespace(c)) {
                     if (current.length() > 0) {
-                        args.add(current.toString()); current.setLength(0);
+                        args.add(current.toString());
+                        current.setLength(0);
                     }
-                } else current.append(c);
+                } else
+                    current.append(c);
             }
         }
-        if (current.length() > 0) args.add(current.toString());
+        if (current.length() > 0)
+            args.add(current.toString());
         return args;
     }
 
@@ -173,7 +186,6 @@ public class Main {
             java.util.Set<String> matches = new java.util.TreeSet<>();
             List<String> words = line.words();
 
-            // --- 1. GENERATE ALL APPLICABLE MATCHES ---
             if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
@@ -263,7 +275,6 @@ public class Main {
                 }
             }
 
-            // --- 2. DELEGATE LCP AND MULTI-MATCH HANDLING TO JLINE NATIVELY ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
