@@ -143,7 +143,6 @@ public class Main {
             java.util.Set<String> matches = new java.util.TreeSet<>();
             List<String> words = line.words();
 
-            // --- STRATEGY 0: REGISTERED COMPLETER SCRIPTS ---
             if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
                 String scriptPath = completionRegistry.get(words.get(0));
                 try {
@@ -167,7 +166,6 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(processArgs);
                     pb.directory(new File(currentDirectory));
 
-                    // --- INJECT IN-MEMORY COMPLETION ENVIRONMENT VARIABLES ---
                     java.util.Map<String, String> env = pb.environment();
                     env.put("COMP_LINE", line.line());
                     env.put("COMP_POINT", String.valueOf(line.cursor()));
@@ -190,10 +188,8 @@ public class Main {
                 }
             }
 
-            // Fall back to builtins/files if no custom script matches were populated
             if (matches.isEmpty()) {
                 if (line.words().size() <= 1 && !word.isEmpty()) {
-                    // STRATEGY A: COMMAND COMPLETION
                     List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
                     for (String builtin : builtins) {
                         if (builtin.startsWith(word)) {
@@ -219,7 +215,6 @@ public class Main {
                         }
                     }
                 } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                    // STRATEGY B: FILENAME & DIRECTORY COMPLETION
                     String targetDirPath = currentDirectory;
                     String prefix = word;
 
@@ -253,7 +248,6 @@ public class Main {
                 }
             }
 
-            // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
@@ -262,11 +256,9 @@ public class Main {
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                // Check if these matches came from a registered programmable complete script
                 boolean isFromCustomScript = words.size() > 0 && completionRegistry.containsKey(words.get(0));
 
                 if (isFromCustomScript) {
-                    // Calculate Longest Common Prefix (LCP) for custom script responses
                     String lcp = null;
                     for (String match : matches) {
                         if (lcp == null) {
@@ -280,14 +272,10 @@ public class Main {
                         }
                     }
 
-                    // If LCP extends beyond what the user typed, complete to it without a space or
-                    // bell
                     if (lcp != null && lcp.length() > word.length()) {
                         candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                         tabCount[0] = 0;
                     } else {
-                        // Otherwise, follow multi-match behavior (Bell on 1st tab, list on subsequent
-                        // tabs)
                         if (tabCount[0] == 1) {
                             reader1.getTerminal().writer().print("\u0007");
                             reader1.getTerminal().writer().flush();
@@ -301,7 +289,6 @@ public class Main {
                         }
                     }
                 } else {
-                    // Fallback to your native local files/builtins LCP logic
                     String lcp = null;
                     for (String match : matches) {
                         String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
@@ -433,15 +420,13 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // --- STRATEGY REAP: HARVEST COMPLETED JOBS AND SHOW TRANSITIONS ---
+                // --- STEP 1: SCAN AND COMPUTE TRANSITIONS ---
                 int totalJobs = backgroundJobs.size();
                 for (int i = 0; i < totalJobs; i++) {
                     Job job = backgroundJobs.get(i);
 
-                    // Poll if process exited natively
                     if (job.status.equals("Running") && !job.process.isAlive()) {
                         job.status = "Done";
-                        // Done entries should drop the trailing " &" marker token
                         if (job.commandString.endsWith(" &")) {
                             job.commandString = job.commandString.substring(0, job.commandString.length() - 2);
                         }
@@ -458,7 +443,7 @@ public class Main {
                     System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusPadded + job.commandString);
                 }
 
-                // Evict Done records dynamically from tracking matrix
+                // --- STEP 2: EVICT COMPLETED JOBS FROM ACTIVE RUN MATRIX ---
                 Iterator<Job> iterator = backgroundJobs.iterator();
                 while (iterator.hasNext()) {
                     if (iterator.next().status.equals("Done")) {
