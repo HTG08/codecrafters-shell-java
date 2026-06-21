@@ -20,7 +20,6 @@ public class Main {
     private static java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
     // --- JOB MANAGEMENT STRUCTURES ---
-    private static int nextJobNumber = 1;
     private static List<Job> backgroundJobs = new ArrayList<>();
 
     private static class Job {
@@ -384,8 +383,6 @@ public class Main {
             String input;
             try {
                 // --- PRE-PROMPT REAP POINT ---
-                // Scan background jobs and print ONLY completed ("Done") lines right before
-                // drawing prompt
                 reapCompletedJobs(false);
 
                 input = reader.readLine("$ ");
@@ -463,7 +460,6 @@ public class Main {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
                 // --- BUILTIN REAP POINT ---
-                // Scan background jobs and print EVERYTHING (both Running & Done lines)
                 reapCompletedJobs(true);
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
@@ -592,13 +588,24 @@ public class Main {
                     Process process = pb.start();
 
                     if (isBackgroundJob) {
-                        System.out.println("[" + nextJobNumber + "] " + process.pid());
+                        // --- STRATEGY RECYCLE: CALCULATE RECYCLED INDICES ---
+                        int currentAssignedJobNumber = 1;
+                        if (!backgroundJobs.isEmpty()) {
+                            int highestNum = 0;
+                            for (Job existingJob : backgroundJobs) {
+                                if (existingJob.jobNumber > highestNum) {
+                                    highestNum = existingJob.jobNumber;
+                                }
+                            }
+                            currentAssignedJobNumber = highestNum + 1;
+                        }
+
+                        System.out.println("[" + currentAssignedJobNumber + "] " + process.pid());
                         System.out.flush();
 
                         String commandStr = String.join(" ", commandParts) + " &";
-                        backgroundJobs.add(new Job(nextJobNumber, process.pid(), commandStr, "Running", process));
-
-                        nextJobNumber++;
+                        backgroundJobs
+                                .add(new Job(currentAssignedJobNumber, process.pid(), commandStr, "Running", process));
                     } else {
                         process.waitFor();
                     }
