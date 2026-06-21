@@ -113,6 +113,8 @@ public class Main {
         // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
         // --- 3. AUTOCOMPLETE COMPLETER WITH INVALID MATCH DETECTION ---
         // --- 3. AUTOCOMPLETE COMPLETER (Builtins + PATH Executables) ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Handling Multiple Unique Matches
+        // Alphabetically) ---
         Completer completer = (reader1, line, candidates) -> {
             if (line.words().size() > 1) {
                 return;
@@ -122,11 +124,14 @@ public class Main {
             if (word.isEmpty())
                 return;
 
+            // Use a TreeSet to ensure distinct names and strict alphabetical order
+            java.util.Set<String> matches = new java.util.TreeSet<>();
+
             // 1. Check Builtins
             List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
             for (String builtin : builtins) {
                 if (builtin.startsWith(word)) {
-                    candidates.add(new Candidate(builtin, builtin, null, null, null, null, true));
+                    matches.add(builtin);
                 }
             }
 
@@ -141,13 +146,17 @@ public class Main {
                         if (files != null) {
                             for (File file : files) {
                                 if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
-                                    candidates.add(new Candidate(file.getName(), file.getName(), null, null, null, null,
-                                            true));
+                                    matches.add(file.getName());
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            // Populate JLine candidates from our sorted unique set
+            for (String match : matches) {
+                candidates.add(new Candidate(match, match, null, null, null, null, true));
             }
 
             // 3. Ring bell if absolutely nothing matches
