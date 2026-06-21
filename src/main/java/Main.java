@@ -269,16 +269,39 @@ public class Main {
         if (parts.isEmpty())
             return;
 
-        // Perform $VAR Parameter Expansion on all tokens
+        // Perform embedded $VAR Parameter Expansion on all tokens
         for (int i = 0; i < parts.size(); i++) {
             String part = parts.get(i);
-            if (part.startsWith("$") && part.length() > 1) {
-                String varName = part.substring(1);
-                if (varName.matches("^[a-zA-Z_][a-zA-Z0-9_]*$")) {
+            while (part.contains("$")) {
+                int dollarIdx = part.indexOf("$");
+                if (dollarIdx == part.length() - 1) {
+                    break;
+                }
+
+                int endIdx = dollarIdx + 1;
+                while (endIdx < part.length()) {
+                    char c = part.charAt(endIdx);
+                    if (endIdx == dollarIdx + 1) {
+                        if (!Character.isLetter(c) && c != '_') {
+                            break;
+                        }
+                    } else {
+                        if (!Character.isLetterOrDigit(c) && c != '_') {
+                            break;
+                        }
+                    }
+                    endIdx++;
+                }
+
+                if (endIdx > dollarIdx + 1) {
+                    String varName = part.substring(dollarIdx + 1, endIdx);
                     String expandedValue = shellVariables.getOrDefault(varName, "");
-                    parts.set(i, expandedValue);
+                    part = part.substring(0, dollarIdx) + expandedValue + part.substring(endIdx);
+                } else {
+                    break;
                 }
             }
+            parts.set(i, part);
         }
 
         boolean isBackgroundJob = false;
