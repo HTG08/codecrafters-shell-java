@@ -24,8 +24,8 @@ public class Main {
             return new org.jline.reader.CompletingParsedLine() {
                 @Override
                 public String word() {
-                    return line.substring(0, cursor).trim();
-                }
+                    return line;
+                } // Force return full raw line
 
                 @Override
                 public int wordCursor() {
@@ -52,6 +52,7 @@ public class Main {
                     return cursor;
                 }
 
+                // CRUCIAL: Protect the raw sequence from JLine's unescaping logic
                 @Override
                 public CharSequence escape(CharSequence candidate, boolean complete) {
                     return candidate;
