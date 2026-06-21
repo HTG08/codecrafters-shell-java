@@ -107,6 +107,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
+        // --- 3. AUTOCOMPLETE COMPLETER (Commands + Nested Files + Directories) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -129,7 +130,6 @@ public class Main {
             // Decide strategy: Command Completion vs Filename Completion
             if (line.words().size() <= 1) {
                 // --- STRATEGY A: COMMAND COMPLETION ---
-                // 1. Check Builtins
                 List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
                 for (String builtin : builtins) {
                     if (builtin.startsWith(word)) {
@@ -137,7 +137,6 @@ public class Main {
                     }
                 }
 
-                // 2. Check Executables in PATH
                 String pathEnv = System.getenv("PATH");
                 if (pathEnv != null) {
                     String[] paths = pathEnv.split(File.pathSeparator);
@@ -156,17 +155,15 @@ public class Main {
                     }
                 }
             } else {
-                // --- STRATEGY B: FILENAME COMPLETION (Nested Path Aware) ---
+                // --- STRATEGY B: FILENAME & DIRECTORY COMPLETION ---
                 String targetDirPath = currentDirectory;
                 String prefix = word;
 
-                // If user included a nested path like "path/to/f"
                 if (word.contains("/")) {
                     int lastSlashIdx = word.lastIndexOf('/');
                     String nestedDir = word.substring(0, lastSlashIdx + 1);
                     prefix = word.substring(lastSlashIdx + 1);
 
-                    // Compute target directory relative to our shell's active directory
                     File relativeTarget = new File(currentDirectory, nestedDir);
                     targetDirPath = relativeTarget.getAbsolutePath();
                 }
@@ -177,13 +174,13 @@ public class Main {
                     if (files != null) {
                         for (File file : files) {
                             if (file.getName().startsWith(prefix)) {
-                                // Reconstruct the full input token context that JLine needs to replace
-                                if (word.contains("/")) {
-                                    int lastSlashIdx = word.lastIndexOf('/');
-                                    String nestedDir = word.substring(0, lastSlashIdx + 1);
-                                    matches.add(nestedDir + file.getName());
+                                String contextPrefix = word.contains("/") ? word.substring(0, word.lastIndexOf('/') + 1)
+                                        : "";
+                                if (file.isDirectory()) {
+                                    // Directories get a trailing slash appended right away
+                                    matches.add(contextPrefix + file.getName() + "/");
                                 } else {
-                                    matches.add(file.getName());
+                                    matches.add(contextPrefix + file.getName());
                                 }
                             }
                         }
@@ -193,16 +190,16 @@ public class Main {
 
             // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
-                // Scenario 1: No matches at all -> Ring bell
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
-                // Scenario 2: Exactly one match -> Complete it with a trailing space
                 String singleMatch = matches.iterator().next();
-                candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, true));
+
+                // If it ends with '/' it's a directory -> complete = false (no space)
+                boolean shouldAppendSpace = !singleMatch.endsWith("/");
+                candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                // Scenario 3: Multiple options share this prefix!
-                // Calculate the Longest Common Prefix (LCP)
+                // Scenario 3: Multiple options share this prefix
                 String lcp = null;
                 for (String match : matches) {
                     if (lcp == null) {
@@ -217,7 +214,6 @@ public class Main {
                 }
 
                 if (lcp != null && lcp.length() > word.length()) {
-                    // Expand string up to the common prefix (no trailing space yet)
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                     tabCount[0] = 0;
                 } else {
