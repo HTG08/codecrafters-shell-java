@@ -228,7 +228,11 @@ public class Main {
             if (trimmedInput.isEmpty())
                 continue;
 
+            // Track into our internal structural layout array
             commandHistory.add(input);
+            // Add directly into JLine's native widget history engine so UP/DOWN arrows
+            // handle it automatically
+            reader.getHistory().add(input);
 
             executeSingleCommandLine(input);
         }
@@ -373,7 +377,6 @@ public class Main {
                         int limit = Integer.parseInt(commandArgs.get(1));
                         startIdx = Math.max(0, commandHistory.size() - limit);
                     } catch (NumberFormatException e) {
-                        // If argument is invalid, default to showing everything
                     }
                 }
                 for (int i = startIdx; i < commandHistory.size(); i++) {
