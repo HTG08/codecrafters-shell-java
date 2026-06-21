@@ -57,6 +57,9 @@ public class Main {
             System.exit(0);
         }
 
+        // Keep track of state for double-tab completion menu display
+        final String[] lastWordChecked = { "" };
+
         Completer completer = (reader1, line, candidates) -> {
             String word = line.word();
             java.util.Set<String> matches = new java.util.TreeSet<>();
@@ -133,21 +136,36 @@ public class Main {
             if (matches.isEmpty()) {
                 System.err.print("\u0007");
                 System.err.flush();
+                lastWordChecked[0] = "";
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
                 if (lcp.length() > word.length()) {
-                    // Completes inline to the longest shared partial string
+                    // Completes inline up to the longest shared prefix string
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
+                    lastWordChecked[0] = "";
                 } else {
-                    // Multi-match scenario without unique extension path: Ring the Bell
-                    System.err.print("\u0007");
-                    System.err.flush();
+                    // No new characters could be unique, it's a multi-match collision.
+                    // If this is the second consecutive tab on the same prefix, display options!
+                    if (lastWordChecked[0].equals(word)) {
+                        System.out.println(); // move to a new line
+                        System.out.println(String.join("  ", matches));
+                        // Force JLine reader to redraw the prompt line nicely
+                        reader1.callWidget(LineReader.REDRAW_LINE);
+                        lastWordChecked[0] = "";
+                    } else {
+                        // First tab: ring bell and save the word state
+                        System.err.print("\u0007");
+                        System.err.flush();
+                        lastWordChecked[0] = word;
+                    }
                 }
             } else {
+                // Unique standalone match path
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
                     candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
                 }
+                lastWordChecked[0] = "";
             }
         };
 
