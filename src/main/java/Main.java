@@ -20,7 +20,7 @@ public class Main {
     private static final List<BackgroundJob> activeJobs = new ArrayList<>();
     private static final java.util.Map<String, String> completionRegistry = new java.util.HashMap<>();
 
-    private static String lastWordChecked = "";
+    private static String lastWordChecked = null;
 
     private static class BackgroundJob {
         int id;
@@ -109,6 +109,7 @@ public class Main {
                 }
             }
 
+            // Fallback to local files/directory completion
             if (isCompletingArguments && matches.isEmpty()) {
                 try {
                     String searchPath = word;
@@ -165,23 +166,21 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                System.err.print("\u0007");
-                System.err.flush();
-                lastWordChecked = "";
+                reader1.callWidget(LineReader.BEEP);
+                lastWordChecked = null;
             } else if (matches.size() > 1) {
                 String lcp = findLongestCommonPrefix(matches);
                 if (lcp.length() > word.length()) {
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    lastWordChecked = "";
+                    lastWordChecked = null;
                 } else {
-                    if (lastWordChecked.equals(word)) {
+                    if (lastWordChecked != null && lastWordChecked.equals(word)) {
                         System.out.println();
                         System.out.println(String.join("  ", matches));
                         reader1.callWidget(LineReader.REDRAW_LINE);
-                        lastWordChecked = "";
+                        lastWordChecked = null;
                     } else {
-                        System.err.print("\u0007");
-                        System.err.flush();
+                        reader1.callWidget(LineReader.BEEP);
                         lastWordChecked = word;
                     }
                 }
@@ -191,7 +190,7 @@ public class Main {
                     String suffixStr = shouldAppendSpace ? " " : null;
                     candidates.add(new Candidate(match, match, null, null, suffixStr, null, shouldAppendSpace));
                 }
-                lastWordChecked = "";
+                lastWordChecked = null;
             }
         };
 
@@ -453,19 +452,16 @@ public class Main {
             return;
 
         try {
-            // Set up initial standard input inheritance and final standard output/error
-            // inheritance
             builders.get(0).redirectInput(ProcessBuilder.Redirect.INHERIT);
             builders.get(builders.size() - 1).redirectOutput(ProcessBuilder.Redirect.INHERIT);
-            builders.get(builders.size() - 1).redirectError(ProcessBuilder.Redirect.INHERIT);
 
-            // Loop through middle stages ensuring standard error routes correctly
-            for (int i = 0; i < builders.size() - 1; i++) {
+            // Loop through all builders to inherit stderr for standard terminal output
+            // stream mapping
+            for (int i = 0; i < builders.size(); i++) {
                 builders.get(i).redirectError(ProcessBuilder.Redirect.INHERIT);
             }
 
             List<Process> pipelineProcesses = ProcessBuilder.startPipeline(builders);
-            // Wait for the final process in the multi-stage pipeline to finish
             pipelineProcesses.get(pipelineProcesses.size() - 1).waitFor();
         } catch (Exception e) {
             System.out.println("Pipeline execution error");
