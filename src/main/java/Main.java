@@ -376,18 +376,23 @@ public class Main {
                             File file = new File(filePath);
                             if (file.exists() && file.isFile()) {
                                 List<String> lines = Files.readAllLines(Paths.get(filePath));
+
+                                String currentRunningCmd = null;
+                                if (!commandHistory.isEmpty()) {
+                                    currentRunningCmd = commandHistory.remove(commandHistory.size() - 1);
+                                }
+
                                 for (String line : lines) {
                                     if (!line.trim().isEmpty()) {
-                                        // Insert historical items into both storage tracking structures
-                                        if (!commandHistory.isEmpty()) {
-                                            commandHistory.add(commandHistory.size() - 1, line);
-                                        } else {
-                                            commandHistory.add(line);
-                                        }
+                                        commandHistory.add(line);
                                         if (reader != null) {
                                             reader.getHistory().add(line);
                                         }
                                     }
+                                }
+
+                                if (currentRunningCmd != null) {
+                                    commandHistory.add(currentRunningCmd);
                                 }
                             }
                         } catch (Exception e) {
