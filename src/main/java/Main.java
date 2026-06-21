@@ -20,8 +20,8 @@ public class Main {
     // your state machine
     static class RawParser implements Parser {
         @Override
-        public ParsedLine parse(String line, int cursor, Parser.ParseContext context) {
-            return new ParsedLine() {
+        public org.jline.reader.CompletingParsedLine parse(String line, int cursor, Parser.ParseContext context) {
+            return new org.jline.reader.CompletingParsedLine() {
                 @Override
                 public String word() {
                     return line.substring(0, cursor).trim();
@@ -51,8 +51,25 @@ public class Main {
                 public int cursor() {
                     return cursor;
                 }
+
+                @Override
+                public CharSequence escape(CharSequence candidate, boolean complete) {
+                    return candidate;
+                }
+
+                @Override
+                public int rawWordCursor() {
+                    return cursor;
+                }
+
+                @Override
+                public int rawWordLength() {
+                    return line.length();
+                }
             };
         }
+    }
+
     }
 
     private static String findExecutable(String command) {
