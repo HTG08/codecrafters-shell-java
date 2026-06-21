@@ -145,7 +145,8 @@ public class Main {
             }
 
             if (isCompletingCommand) {
-                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs", "history");
+                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs", "history",
+                        "declare");
                 for (String b : builtins) {
                     if (b.startsWith(word))
                         matches.add(b);
@@ -367,7 +368,7 @@ public class Main {
             } else if (command.equals("type")) {
                 if (commandArgs.size() > 1) {
                     String targetCommand = commandArgs.get(1);
-                    if (List.of("echo", "exit", "type", "pwd", "cd", "jobs", "complete", "history")
+                    if (List.of("echo", "exit", "type", "pwd", "cd", "jobs", "complete", "history", "declare")
                             .contains(targetCommand)) {
                         System.out.println(targetCommand + " is a shell builtin");
                     } else {
