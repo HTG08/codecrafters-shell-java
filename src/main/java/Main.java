@@ -39,7 +39,44 @@ public class Main {
         }
     }
 
-    // --- 1. THE JLINE BYPASS PARSER ---
+    // --- REAPING HELPER LOGIC USED BY BOTH PROMPT & BUILTIN ---
+    private static void reapCompletedJobs(boolean printRunning) {
+        int totalJobs = backgroundJobs.size();
+        for (int i = 0; i < totalJobs; i++) {
+            Job job = backgroundJobs.get(i);
+
+            // Non-blocking poll to check if process transitioned to dead
+            if (job.status.equals("Running") && !job.process.isAlive()) {
+                job.status = "Done";
+                if (job.commandString.endsWith(" &")) {
+                    job.commandString = job.commandString.substring(0, job.commandString.length() - 2);
+                }
+            }
+
+            // Determine if this job layout block should be printed to terminal
+            if (job.status.equals("Done") || printRunning) {
+                String marker = " ";
+                if (i == totalJobs - 1) {
+                    marker = "+";
+                } else if (i == totalJobs - 2) {
+                    marker = "-";
+                }
+
+                String statusPadded = String.format("%-24s", job.status);
+                System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusPadded + job.commandString);
+            }
+        }
+
+        // Evict completed jobs from our state matrix
+        Iterator<Job> iterator = backgroundJobs.iterator();
+        while (iterator.hasNext()) {
+            if (iterator.next().status.equals("Done")) {
+                iterator.remove();
+            }
+        }
+    }
+
+    // --- THE JLINE BYPASS PARSER ---
     private static org.jline.reader.impl.DefaultParser createParser() {
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
         parser.setEscapeChars(new char[0]);
@@ -62,7 +99,7 @@ public class Main {
         return null;
     }
 
-    // --- 2. YOUR EXACT PARSE COMMAND LOGIC ---
+    // --- YOUR EXACT PARSE COMMAND LOGIC ---
     private static List<String> parseCommand(String input) {
         List<String> args = new ArrayList<>();
         StringBuilder current = new StringBuilder();
@@ -126,7 +163,7 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
-        // --- 3. AUTOCOMPLETE COMPLETER ---
+        // --- AUTOCOMPLETE COMPLETER ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -346,6 +383,11 @@ public class Main {
         while (true) {
             String input;
             try {
+                // --- PRE-PROMPT REAP POINT ---
+                // Scan background jobs and print ONLY completed ("Done") lines right before
+                // drawing prompt
+                reapCompletedJobs(false);
+
                 input = reader.readLine("$ ");
             } catch (Exception e) {
                 break;
@@ -420,36 +462,9 @@ public class Main {
             } else if (command.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (command.equals("jobs")) {
-                // --- STEP 1: SCAN AND COMPUTE TRANSITIONS ---
-                int totalJobs = backgroundJobs.size();
-                for (int i = 0; i < totalJobs; i++) {
-                    Job job = backgroundJobs.get(i);
-
-                    if (job.status.equals("Running") && !job.process.isAlive()) {
-                        job.status = "Done";
-                        if (job.commandString.endsWith(" &")) {
-                            job.commandString = job.commandString.substring(0, job.commandString.length() - 2);
-                        }
-                    }
-
-                    String marker = " ";
-                    if (i == totalJobs - 1) {
-                        marker = "+";
-                    } else if (i == totalJobs - 2) {
-                        marker = "-";
-                    }
-
-                    String statusPadded = String.format("%-24s", job.status);
-                    System.out.println("[" + job.jobNumber + "]" + marker + "  " + statusPadded + job.commandString);
-                }
-
-                // --- STEP 2: EVICT COMPLETED JOBS FROM ACTIVE RUN MATRIX ---
-                Iterator<Job> iterator = backgroundJobs.iterator();
-                while (iterator.hasNext()) {
-                    if (iterator.next().status.equals("Done")) {
-                        iterator.remove();
-                    }
-                }
+                // --- BUILTIN REAP POINT ---
+                // Scan background jobs and print EVERYTHING (both Running & Done lines)
+                reapCompletedJobs(true);
             } else if (command.equals("cd")) {
                 if (parts.size() < 2) {
                     continue;
