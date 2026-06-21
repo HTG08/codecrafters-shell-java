@@ -138,42 +138,43 @@ public class Main {
                 System.err.flush();
                 lastWordChecked[0] = "";
             } else if (matches.size() > 1) {
-                String lcp = findLongestCommonPrefix(matches);
-                if (lcp.length() > word.length()) {
-                    // Completes inline up to the longest shared prefix string
-                    candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    lastWordChecked[0] = "";
-                } else {
-                    // No new characters could be unique, it's a multi-match collision.
-                    // If this is the second consecutive tab on the same prefix, display options!
-                    if (lastWordChecked[0].equals(word)) {
 
-                        reader1.getTerminal().writer().println();
-                        reader1.getTerminal().writer().println(
-                                String.join("  ", matches));
-                        reader1.getTerminal().flush();
+    String lcp = findLongestCommonPrefix(matches);
 
-                        reader1.callWidget(LineReader.REDRAW_LINE);
-                        reader1.callWidget(LineReader.REDISPLAY);
+    if (lcp.length() > word.length()) {
 
-                        lastWordChecked[0] = "";
+        candidates.add(
+            new Candidate(
+                lcp,
+                lcp,
+                null,
+                null,
+                null,
+                null,
+                false));
 
-                    } else {
+        lastWordChecked[0] = "";
 
-                        System.err.print("\u0007");
-                        System.err.flush();
-                        lastWordChecked[0] = word;
-                    }
-                }
-            } else {
-                // Unique standalone match path
-                for (String match : matches) {
-                    boolean shouldAppendSpace = !match.endsWith("/");
-                    candidates.add(new Candidate(match, match, null, null, null, null, shouldAppendSpace));
-                }
-                lastWordChecked[0] = "";
-            }
-        };
+    } else {
+
+        if (lastWordChecked[0].equals(word)) {
+
+            System.out.println();
+            System.out.println(String.join("  ", matches));
+
+            reader1.callWidget(LineReader.REDRAW_LINE);
+
+            lastWordChecked[0] = "";
+
+        } else {
+
+            System.err.print("\u0007");
+            System.err.flush();
+
+            lastWordChecked[0] = word;
+        }
+    }
+}
 
         org.jline.reader.impl.DefaultParser parser = new org.jline.reader.impl.DefaultParser();
         parser.setEscapeChars(new char[0]);
