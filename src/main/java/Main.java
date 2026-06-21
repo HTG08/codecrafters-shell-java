@@ -107,7 +107,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
 
-        // --- 3. AUTOCOMPLETE COMPLETER (LCP Aware for Files, Dirs, & Commands) ---
+        // --- 3. AUTOCOMPLETE COMPLETER (Universal Positional Argument Completion) ---
         final String[] lastWord = { "" };
         final int[] tabCount = { 0 };
 
@@ -152,7 +152,7 @@ public class Main {
                     }
                 }
             } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                // --- STRATEGY B: FILENAME & DIRECTORY COMPLETION ---
+                // --- STRATEGY B: FILENAME & DIRECTORY COMPLETION (Any Position) ---
                 String targetDirPath = currentDirectory;
                 String prefix = word;
 
@@ -174,7 +174,6 @@ public class Main {
                                 String contextPrefix = word.contains("/") ? word.substring(0, word.lastIndexOf('/') + 1)
                                         : "";
                                 if (file.isDirectory()) {
-                                    // Directories get a trailing slash appended right away
                                     matches.add(contextPrefix + file.getName() + "/");
                                 } else {
                                     matches.add(contextPrefix + file.getName());
@@ -190,14 +189,11 @@ public class Main {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
             } else if (matches.size() == 1) {
-                // Scenario 1: Exactly one match remains -> Add trailing character
                 String singleMatch = matches.iterator().next();
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                // Scenario 2: Multiple options share a common prefix!
-                // Compute the LCP on raw strings (stripping any trailing slash for accurate
-                // prefix matching)
+                // Scenario 3: Multiple options share a common prefix
                 String lcp = null;
                 for (String match : matches) {
                     String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
@@ -213,20 +209,18 @@ public class Main {
                 }
 
                 if (lcp != null && lcp.length() > word.length()) {
-                    // Expand string up to the common prefix WITHOUT a trailing space or slash
-                    // (complete = false)
                     candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
                     tabCount[0] = 0;
                 } else {
-                    // Already at the limit of the LCP string
                     if (tabCount[0] == 1) {
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
                     } else {
-                        // Show all matching alternatives alphabetically (basenames only)
+                        // Display matching options alphabetically (basenames only if 'word' had path
+                        // components)
                         java.util.Set<String> displayNames = new java.util.TreeSet<>();
                         for (String m : matches) {
-                            if (m.contains("/")) {
+                            if (word.contains("/")) {
                                 String cleanName = m.substring(m.lastIndexOf('/') + 1);
                                 if (cleanName.isEmpty()) {
                                     String trimmed = m.substring(0, m.length() - 1);
@@ -248,7 +242,6 @@ public class Main {
                 }
             }
         };
-
         LineReader reader = LineReaderBuilder.builder()
                 .completer(completer)
                 .parser(createParser()) // <-- Change this line here!
