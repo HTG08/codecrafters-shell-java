@@ -193,13 +193,20 @@ public class Main {
             String word = line.word();
             java.util.Set<String> matches = new java.util.TreeSet<>();
             List<String> words = line.words();
-            boolean contextHasCustomCompleter = false;
 
-            if (words.size() > 0 && completionRegistry.containsKey(words.get(0))) {
-                contextHasCustomCompleter = true;
-                String scriptPath = completionRegistry.get(words.get(0));
+            // Determine the first word (command name) if available
+            String firstWord = words.isEmpty() ? "" : words.get(0);
+            boolean isCompletingCommand = words.size() <= 1 && !word.isEmpty();
+            boolean isCompletingArguments = words.size() > 1 || (words.size() == 1 && word.isEmpty());
+
+            // Check if we have a custom completer for this command
+            boolean hasCustomCompleter = !firstWord.isEmpty() && completionRegistry.containsKey(firstWord);
+
+            if (hasCustomCompleter && isCompletingArguments) {
+                // Use the custom completer
+                String scriptPath = completionRegistry.get(firstWord);
                 try {
-                    String cmdName = words.get(0);
+                    String cmdName = firstWord;
                     String currentWord = word;
                     int currentWordIndex = line.wordIndex();
                     String previousWord = "";
@@ -234,60 +241,59 @@ public class Main {
                     process.waitFor();
                 } catch (Exception e) {
                 }
-            }
-
-            if (matches.isEmpty() && !contextHasCustomCompleter) {
-                if (line.words().size() <= 1 && !word.isEmpty()) {
-                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
-                    for (String b : builtins) {
-                        if (b.startsWith(word))
-                            matches.add(b);
-                    }
-                    String pathEnv = System.getenv("PATH");
-                    if (pathEnv != null) {
-                        for (String dirPath : pathEnv.split(File.pathSeparator)) {
-                            File dir = new File(dirPath);
-                            if (dir.exists() && dir.isDirectory()) {
-                                File[] files = dir.listFiles();
-                                if (files != null) {
-                                    for (File f : files) {
-                                        if (f.isFile() && f.canExecute() && f.getName().startsWith(word)) {
-                                            matches.add(f.getName());
-                                        }
+            } else if (isCompletingCommand) {
+                // Completing a command name - check builtins and PATH executables
+                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs");
+                for (String b : builtins) {
+                    if (b.startsWith(word))
+                        matches.add(b);
+                }
+                String pathEnv = System.getenv("PATH");
+                if (pathEnv != null) {
+                    for (String dirPath : pathEnv.split(File.pathSeparator)) {
+                        File dir = new File(dirPath);
+                        if (dir.exists() && dir.isDirectory()) {
+                            File[] files = dir.listFiles();
+                            if (files != null) {
+                                for (File f : files) {
+                                    if (f.isFile() && f.canExecute() && f.getName().startsWith(word)) {
+                                        matches.add(f.getName());
                                     }
                                 }
                             }
                         }
                     }
-                } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                    String targetDirPath = currentDirectory;
-                    String prefix = word;
-                    if (word.contains("/")) {
-                        int lastSlashIdx = word.lastIndexOf('/');
-                        String nestedDir = word.substring(0, lastSlashIdx + 1);
-                        prefix = word.substring(lastSlashIdx + 1);
-                        targetDirPath = new File(currentDirectory, nestedDir).getAbsolutePath();
-                    }
-                    File dir = new File(targetDirPath);
-                    if (dir.exists() && dir.isDirectory()) {
-                        File[] files = dir.listFiles();
-                        if (files != null) {
-                            for (File f : files) {
-                                if (f.getName().startsWith(prefix)) {
-                                    String contextPrefix = word.contains("/")
-                                            ? word.substring(0, word.lastIndexOf('/') + 1)
-                                            : "";
-                                    matches.add(contextPrefix + f.getName() + (f.isDirectory() ? "/" : ""));
-                                }
+                }
+            } else if (isCompletingArguments && isBuiltin(firstWord)) {
+                // Only do file completion for builtin commands without custom completers
+                String targetDirPath = currentDirectory;
+                String prefix = word;
+                if (word.contains("/")) {
+                    int lastSlashIdx = word.lastIndexOf('/');
+                    String nestedDir = word.substring(0, lastSlashIdx + 1);
+                    prefix = word.substring(lastSlashIdx + 1);
+                    targetDirPath = new File(currentDirectory, nestedDir).getAbsolutePath();
+                }
+                File dir = new File(targetDirPath);
+                if (dir.exists() && dir.isDirectory()) {
+                    File[] files = dir.listFiles();
+                    if (files != null) {
+                        for (File f : files) {
+                            if (f.getName().startsWith(prefix)) {
+                                String contextPrefix = word.contains("/")
+                                        ? word.substring(0, word.lastIndexOf('/') + 1)
+                                        : "";
+                                matches.add(contextPrefix + f.getName() + (f.isDirectory() ? "/" : ""));
                             }
                         }
                     }
                 }
             }
+            // For external commands without custom completers, no completion (bell will
+            // ring)
 
             if (matches.isEmpty()) {
-                // Flash the ASCII Bell to stderr and force it straight to the runner
-                // environment
+                // Ring the ASCII Bell
                 System.err.print("\u0007");
                 System.err.flush();
             } else {
