@@ -348,7 +348,8 @@ public class Main {
                     } else {
                         System.out.println("cd: " + path + ": No such file or directory");
                     }
-          else if (command.equals("complete")) {
+                }
+                else if (command.equals("complete")) {
                 if (parts.size() >= 3 && parts.get(1).equals("-p")) {
                     String targetCommand = parts.get(2);
                     if (completionRegistry.containsKey(targetCommand)) {
@@ -360,10 +361,10 @@ public class Main {
                     String scriptPath = parts.get(2);
                     String targetCommand = parts.get(3);
                     completionRegistry.put(targetCommand, scriptPath);
-              } else {
+                } else {
                     continue;
                 }
-            } // Closes the outer complete block
+            } 
             else if (command.equals("type")) {
                 if (parts.size() < 2) {
                     continue;
