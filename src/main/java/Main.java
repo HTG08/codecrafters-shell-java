@@ -286,8 +286,10 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                // Call JLine's native widget safely across all version combinations
-                reader1.callWidget(LineReader.BEEP);
+                // Flash the ASCII Bell to stderr and force it straight to the runner
+                // environment
+                System.err.print("\u0007");
+                System.err.flush();
             } else {
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
