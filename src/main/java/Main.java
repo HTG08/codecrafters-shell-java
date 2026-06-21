@@ -181,8 +181,6 @@ public class Main {
     }
 
     public static void main(String[] args) throws Exception {
-        // Handle direct execution via the recursive launcher strategy (-c) shown in
-        // code examples
         if (args.length >= 2 && args[0].equals("-c")) {
             List<String> parts = parseCommand(args[1]);
             if (!parts.isEmpty() && isBuiltin(parts.get(0))) {
@@ -288,9 +286,8 @@ public class Main {
             }
 
             if (matches.isEmpty()) {
-                // Use JLine's native beep signaling to interface with the terminal harness
-                // cleanly
-                reader1.getTerminal().beep();
+                // Call JLine's native widget safely across all version combinations
+                reader1.callWidget(LineReader.BEEP);
             } else {
                 for (String match : matches) {
                     boolean shouldAppendSpace = !match.endsWith("/");
