@@ -221,7 +221,7 @@ public class Main {
 
             String input;
             try {
-                input = reader.readLine("$ ");
+                input = reader.readLine("$");
             } catch (Exception e) {
                 break;
             }
