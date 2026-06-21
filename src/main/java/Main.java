@@ -84,7 +84,15 @@ public class Main {
                 if (c == '\\') {
 
                     if (i + 1 < input.length()) {
-                        current.append(input.charAt(i + 1));
+
+                        char next = input.charAt(i + 1);
+
+                        if (next == '"' || next == '\\' || next == '$' || next == '\n') {
+                            current.append(next);
+                        } else {
+                            current.append(next);
+                        }
+
                         i++;
                     }
 
