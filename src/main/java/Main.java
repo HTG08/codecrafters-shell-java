@@ -168,77 +168,7 @@ public class Main {
                     // Fall back if execution fails
                 }
 
-                if (matches.isEmpty()) {
-                    reader1.getTerminal().writer().print("\u0007");
-                    reader1.getTerminal().writer().flush();
-                    return;
-                }
-            }
-
-            // Fall back to builtins/files if no custom script matches were populated
-            if (matches.isEmpty()) {
-                if (line.words().size() <= 1 && !word.isEmpty()) {
-                    // STRATEGY A: COMMAND COMPLETION
-                    List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
-                    for (String builtin : builtins) {
-                        if (builtin.startsWith(word)) {
-                            matches.add(builtin);
-                        }
-                    }
-
-                    String pathEnv = System.getenv("PATH");
-                    if (pathEnv != null) {
-                        String[] paths = pathEnv.split(File.pathSeparator);
-                        for (String dirPath : paths) {
-                            File dir = new File(dirPath);
-                            if (dir.exists() && dir.isDirectory()) {
-                                File[] files = dir.listFiles();
-                                if (files != null) {
-                                    for (File file : files) {
-                                        if (file.isFile() && file.canExecute() && file.getName().startsWith(word)) {
-                                            matches.add(file.getName());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else if (line.words().size() > 1 || (line.words().size() == 1 && word.isEmpty())) {
-                    // STRATEGY B: FILENAME & DIRECTORY COMPLETION
-                    String targetDirPath = currentDirectory;
-                    String prefix = word;
-
-                    if (word.contains("/")) {
-                        int lastSlashIdx = word.lastIndexOf('/');
-                        String nestedDir = word.substring(0, lastSlashIdx + 1);
-                        prefix = word.substring(lastSlashIdx + 1);
-
-                        File relativeTarget = new File(currentDirectory, nestedDir);
-                        targetDirPath = relativeTarget.getAbsolutePath();
-                    }
-
-                    File dir = new File(targetDirPath);
-                    if (dir.exists() && dir.isDirectory()) {
-                        File[] files = dir.listFiles();
-                        if (files != null) {
-                            for (File file : files) {
-                                if (file.getName().startsWith(prefix)) {
-                                    String contextPrefix = word.contains("/")
-                                            ? word.substring(0, word.lastIndexOf('/') + 1)
-                                            : "";
-                                    if (file.isDirectory()) {
-                                        matches.add(contextPrefix + file.getName() + "/");
-                                    } else {
-                                        matches.add(contextPrefix + file.getName());
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // --- Determine Autocomplete Action ---
+               // --- Determine Autocomplete Action ---
             if (matches.isEmpty()) {
                 reader1.getTerminal().writer().print("\u0007");
                 reader1.getTerminal().writer().flush();
@@ -247,48 +177,69 @@ public class Main {
                 boolean shouldAppendSpace = !singleMatch.endsWith("/");
                 candidates.add(new Candidate(singleMatch, singleMatch, null, null, null, null, shouldAppendSpace));
             } else {
-                String lcp = null;
-                for (String match : matches) {
-                    String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
-                    if (lcp == null) {
-                        lcp = rawMatch;
-                    } else {
-                        int j = 0;
-                        while (j < lcp.length() && j < rawMatch.length() && lcp.charAt(j) == rawMatch.charAt(j)) {
-                            j++;
-                        }
-                        lcp = lcp.substring(0, j);
-                    }
-                }
+                // Check if these matches came from a registered programmable complete script
+                boolean isFromCustomScript = words.size() > 0 && completionRegistry.containsKey(words.get(0));
 
-                if (lcp != null && lcp.length() > word.length()) {
-                    candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
-                    tabCount[0] = 0;
-                } else {
+                if (isFromCustomScript) {
+                    // For registered script multi-matches, ring the bell on the first tab
                     if (tabCount[0] == 1) {
                         reader1.getTerminal().writer().print("\u0007");
                         reader1.getTerminal().writer().flush();
                     } else {
-                        java.util.Set<String> displayNames = new java.util.TreeSet<>();
-                        for (String m : matches) {
-                            if (word.contains("/")) {
-                                String cleanName = m.substring(m.lastIndexOf('/') + 1);
-                                if (cleanName.isEmpty()) {
-                                    String trimmed = m.substring(0, m.length() - 1);
-                                    cleanName = trimmed.substring(trimmed.lastIndexOf('/') + 1) + "/";
-                                }
-                                displayNames.add(cleanName);
-                            } else {
-                                displayNames.add(m);
-                            }
-                        }
-
+                        // Display candidates alphabetically with two spaces on the second tab
                         System.out.println();
-                        System.out.println(String.join("  ", displayNames));
+                        System.out.println(String.join("  ", matches));
 
+                        // Force JLine to reprint the prompt and original input line cleanly
                         reader1.callWidget(LineReader.REDRAW_LINE);
                         reader1.callWidget(LineReader.REDISPLAY);
                         tabCount[0] = 0;
+                    }
+                } else {
+                    // Fallback to your native local files/builtins LCP logic
+                    String lcp = null;
+                    for (String match : matches) {
+                        String rawMatch = match.endsWith("/") ? match.substring(0, match.length() - 1) : match;
+                        if (lcp == null) {
+                            lcp = rawMatch;
+                        } else {
+                            int j = 0;
+                            while (j < lcp.length() && j < rawMatch.length() && lcp.charAt(j) == rawMatch.charAt(j)) {
+                                j++;
+                            }
+                            lcp = lcp.substring(0, j);
+                        }
+                    }
+
+                    if (lcp != null && lcp.length() > word.length()) {
+                        candidates.add(new Candidate(lcp, lcp, null, null, null, null, false));
+                        tabCount[0] = 0;
+                    } else {
+                        if (tabCount[0] == 1) {
+                            reader1.getTerminal().writer().print("\u0007");
+                            reader1.getTerminal().writer().flush();
+                        } else {
+                            java.util.Set<String> displayNames = new java.util.TreeSet<>();
+                            for (String m : matches) {
+                                if (word.contains("/")) {
+                                    String cleanName = m.substring(m.lastIndexOf('/') + 1);
+                                    if (cleanName.isEmpty()) {
+                                        String trimmed = m.substring(0, m.length() - 1);
+                                        cleanName = trimmed.substring(trimmed.lastIndexOf('/') + 1) + "/";
+                                    }
+                                    displayNames.add(cleanName);
+                                } else {
+                                    displayNames.add(m);
+                                }
+                            }
+
+                            System.out.println();
+                            System.out.println(String.join("  ", displayNames));
+
+                            reader1.callWidget(LineReader.REDRAW_LINE);
+                            reader1.callWidget(LineReader.REDISPLAY);
+                            tabCount[0] = 0;
+                        }
                     }
                 }
             }
