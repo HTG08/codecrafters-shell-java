@@ -71,7 +71,6 @@ public class Main {
         return List.of("echo", "exit", "pwd", "cd", "type", "complete", "jobs").contains(cmd);
     }
 
-    // Helper to execute a builtin command targeting custom/redirected print streams
     private static void executeBuiltin(List<String> parts, PrintStream outStream) {
         String command = parts.get(0).trim();
         if (command.equals("echo")) {
@@ -80,7 +79,7 @@ public class Main {
                 String token = parts.get(i);
                 if (token.equals(">") || token.equals("1>") || token.equals(">>") || token.equals("1>>")
                         || token.equals("2>") || token.equals("2>>")) {
-                    i++; // skip file token
+                    i++;
                 } else {
                     echoArgs.add(token);
                 }
@@ -103,7 +102,6 @@ public class Main {
                 }
             }
         } else if (command.equals("jobs")) {
-            // Temporarily swap System.out to capture output format if needed
             PrintStream origOut = System.out;
             System.setOut(outStream);
             reapCompletedJobs(true);
@@ -234,73 +232,128 @@ public class Main {
                     completionRegistry.remove(parts.get(2));
                 }
             } else {
-                // Background job configurations
                 boolean isBackgroundJob = !parts.isEmpty() && parts.get(parts.size() - 1).equals("&");
                 if (isBackgroundJob)
                     parts.remove(parts.size() - 1);
                 if (parts.isEmpty())
                     continue;
 
-                // Detect pipeline token
                 int pipeIndex = parts.indexOf("|");
 
                 if (pipeIndex != -1) {
                     List<String> leftParts = new ArrayList<>(parts.subList(0, pipeIndex));
                     List<String> rightParts = new ArrayList<>(parts.subList(pipeIndex + 1, parts.size()));
 
-                    byte[] pipelineBuffer;
+                    // --- SCENARIO A: MIXED BUILTIN & EXTERNAL PIPELINES ---
+                    if (isBuiltin(leftParts.get(0)) || isBuiltin(rightParts.get(0))) {
+                        byte[] pipelineBuffer;
+                        if (isBuiltin(leftParts.get(0))) {
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            PrintStream ps = new PrintStream(baos);
+                            executeBuiltin(leftParts, ps);
+                            ps.flush();
+                            pipelineBuffer = baos.toByteArray();
+                        } else {
+                            String leftExec = findExecutable(leftParts.get(0));
+                            if (leftExec == null) {
+                                System.out.println(leftParts.get(0) + ": command not found");
+                                continue;
+                            }
+                            ProcessBuilder pbLeft = new ProcessBuilder(leftParts).directory(new File(currentDirectory));
+                            pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                            pbLeft.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            Process pLeft = pbLeft.start();
 
-                    // --- 1. EXECUTE LEFT HAND SIDE ---
-                    if (isBuiltin(leftParts.get(0))) {
-                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                        PrintStream ps = new PrintStream(baos);
-                        executeBuiltin(leftParts, ps);
-                        ps.flush();
-                        pipelineBuffer = baos.toByteArray();
+                            InputStream is = pLeft.getInputStream();
+                            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                            byte[] block = new byte[4096];
+                            int read;
+                            while ((read = is.read(block)) != -1) {
+                                baos.write(block, 0, read);
+                            }
+                            pLeft.waitFor();
+                            pipelineBuffer = baos.toByteArray();
+                        }
+
+                        if (isBuiltin(rightParts.get(0))) {
+                            executeBuiltin(rightParts, System.out);
+                        } else {
+                            String rightExec = findExecutable(rightParts.get(0));
+                            if (rightExec == null) {
+                                System.out.println(rightParts.get(0) + ": command not found");
+                                continue;
+                            }
+                            ProcessBuilder pbRight = new ProcessBuilder(rightParts)
+                                    .directory(new File(currentDirectory));
+                            pbRight.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            Process pRight = pbRight.start();
+
+                            try (OutputStream os = pRight.getOutputStream()) {
+                                os.write(pipelineBuffer);
+                                os.flush();
+                            }
+
+                            if (isBackgroundJob) {
+                                int currentAssignedJobNumber = 1;
+                                if (!backgroundJobs.isEmpty()) {
+                                    int highestNum = 0;
+                                    for (Job existingJob : backgroundJobs) {
+                                        if (existingJob.jobNumber > highestNum)
+                                            highestNum = existingJob.jobNumber;
+                                    }
+                                    currentAssignedJobNumber = highestNum + 1;
+                                }
+                                System.out.println("[" + currentAssignedJobNumber + "] " + pRight.pid());
+                                String commandStr = String.join(" ", parts) + " &";
+                                backgroundJobs.add(
+                                        new Job(currentAssignedJobNumber, pRight.pid(), commandStr, "Running", pRight));
+                            } else {
+                                pRight.waitFor();
+                            }
+                        }
                     } else {
+                        // --- SCENARIO B: PURELY EXTERNAL ASYNCHRONOUS LIVE PIPELINE (Fixes tail -f)
+                        // ---
                         String leftExec = findExecutable(leftParts.get(0));
-                        if (leftExec == null) {
-                            System.out.println(leftParts.get(0) + ": command not found");
+                        String rightExec = findExecutable(rightParts.get(0));
+
+                        if (leftExec == null || rightExec == null) {
+                            if (leftExec == null)
+                                System.out.println(leftParts.get(0) + ": command not found");
+                            else
+                                System.out.println(rightParts.get(0) + ": command not found");
                             continue;
                         }
+
                         ProcessBuilder pbLeft = new ProcessBuilder(leftParts).directory(new File(currentDirectory));
+                        ProcessBuilder pbRight = new ProcessBuilder(rightParts).directory(new File(currentDirectory));
+
                         pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
                         pbLeft.redirectError(ProcessBuilder.Redirect.INHERIT);
-                        Process pLeft = pbLeft.start();
-
-                        InputStream is = pLeft.getInputStream();
-                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                        byte[] block = new byte[4096];
-                        int read;
-                        while ((read = is.read(block)) != -1) {
-                            baos.write(block, 0, read);
-                        }
-                        pLeft.waitFor();
-                        pipelineBuffer = baos.toByteArray();
-                    }
-
-                    // --- 2. EXECUTE RIGHT HAND SIDE ---
-                    if (isBuiltin(rightParts.get(0))) {
-                        // For builtins that consume input (like passing data context internally),
-                        // we ignore standard input consumption per test scope, or evaluate straight to
-                        // stdout.
-                        executeBuiltin(rightParts, System.out);
-                    } else {
-                        String rightExec = findExecutable(rightParts.get(0));
-                        if (rightExec == null) {
-                            System.out.println(rightParts.get(0) + ": command not found");
-                            continue;
-                        }
-                        ProcessBuilder pbRight = new ProcessBuilder(rightParts).directory(new File(currentDirectory));
                         pbRight.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                        pbLeft.redirectOutput(ProcessBuilder.Redirect.PIPE);
+                        pbRight.redirectInput(ProcessBuilder.Redirect.PIPE);
+
+                        Process pLeft = pbLeft.start();
                         Process pRight = pbRight.start();
 
-                        // Stream intercepted buffer down into right hand side stdin channel
-                        try (OutputStream os = pRight.getOutputStream()) {
-                            os.write(pipelineBuffer);
-                            os.flush();
-                        }
+                        Thread pipeBridge = new Thread(() -> {
+                            try (InputStream is = pLeft.getInputStream();
+                                    OutputStream os = pRight.getOutputStream()) {
+                                byte[] buffer = new byte[4096];
+                                int bytesRead;
+                                while ((bytesRead = is.read(buffer)) != -1) {
+                                    os.write(buffer, 0, bytesRead);
+                                    os.flush();
+                                }
+                            } catch (Exception e) {
+                            }
+                        });
+                        pipeBridge.setDaemon(true);
+                        pipeBridge.start();
 
                         if (isBackgroundJob) {
                             int currentAssignedJobNumber = 1;
@@ -318,6 +371,7 @@ public class Main {
                                     new Job(currentAssignedJobNumber, pRight.pid(), commandStr, "Running", pRight));
                         } else {
                             pRight.waitFor();
+                            pLeft.destroyForcibly();
                         }
                     }
                 } else {
@@ -325,7 +379,6 @@ public class Main {
                     if (isBuiltin(command)) {
                         executeBuiltin(parts, System.out);
                     } else {
-                        // Standard process fork behavior
                         List<String> commandParts = new ArrayList<>();
                         String stdoutFile = null, stderrFile = null;
                         boolean stdoutAppend = false, stderrAppend = false;
