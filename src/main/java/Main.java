@@ -127,7 +127,8 @@ public class Main {
             // Decide strategy: Command Completion vs Filename Completion
             if (line.words().size() <= 1 && !word.isEmpty()) {
                 // --- STRATEGY A: COMMAND COMPLETION ---
-                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type");
+                // 1. Check Builtins
+                List<String> builtins = List.of("echo", "exit", "pwd", "cd", "type", "complete");
                 for (String builtin : builtins) {
                     if (builtin.startsWith(word)) {
                         matches.add(builtin);
@@ -357,7 +358,7 @@ public class Main {
 
                 String target = parts.get(1);
                 if (target.equals("echo") || target.equals("exit") || target.equals("type") || target.equals("pwd")
-                        || target.equals("cd")) {
+                        || target.equals("cd") || target.equals("complete")) { // <-- Added "complete" here
                     System.out.println(target + " is a shell builtin");
                 } else {
                     String executable = findExecutable(target);
